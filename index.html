@@ -1,0 +1,989 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#200001" id="themeColor">
+<!-- iPhone can't hide the browser bars from a web page; "Add to Home Screen" opens it full screen instead -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="img/app-icon-180.png">
+<link rel="icon" type="image/png" href="img/app-icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Vac-Scene">
+<title>Vac-Scene · The Power of Adjuvanted</title>
+<!-- link preview when the URL is shared in LINE / Facebook / chat apps (needs full URLs) -->
+<meta name="description" content="Protect 50+ patient story. Start with you.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://axedeity01.github.io/vac-scene/">
+<meta property="og:title" content="Vac-Scene · The Power of Adjuvanted">
+<meta property="og:description" content="Protect 50+ patient story. Start with you.">
+<meta property="og:image" content="https://axedeity01.github.io/vac-scene/img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root{
+    --top: #200001;
+    --glass: rgba(255,255,255,.08);
+    --glass-line: rgba(255,255,255,.35);
+    font-family: "Leelawadee UI", "Noto Sans Thai", "Sukhumvit Set", "Thonburi", Tahoma, system-ui, sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%; margin:0; overscroll-behavior:none}
+  html,body{background:var(--top)}
+  body{
+    color:#fff;
+    overflow:hidden;
+    touch-action:manipulation;
+    -webkit-tap-highlight-color:transparent;
+    -webkit-user-select:none; user-select:none;
+  }
+  button{font:inherit; color:inherit}
+
+  /* ---------- stage = the whole screen; scene = the artboard placed inside it ---------- */
+  .stage{position:fixed; inset:0; overflow:hidden; background:var(--top)}
+  .scene{position:absolute; left:0; top:0; width:100%; height:100%; opacity:0; transition:opacity .6s ease}
+  .scene.ready{opacity:1}
+  .bg{
+    position:absolute; inset:0; width:100%; height:100%; display:block;
+    pointer-events:none; -webkit-user-drag:none; -webkit-touch-callout:none;
+  }
+  /* when the screen is a different shape, the picture's outermost pixels are stretched into the
+     empty space and faded out, so light streaks that reach the edge carry on instead of stopping */
+  .wing{
+    position:absolute; display:none; pointer-events:none;
+    background-image:var(--img); background-repeat:no-repeat;
+    filter:blur(5px);
+    opacity:0; transition:opacity .6s ease;
+  }
+  .stage.ready .wing{opacity:1}
+  /* the picture's own edge fades a little into the stretched slice tucked under it */
+  .scene.gap-x .bg{
+    -webkit-mask-image:linear-gradient(to right, transparent 0, #000 1.5%, #000 98.5%, transparent 100%);
+    mask-image:linear-gradient(to right, transparent 0, #000 1.5%, #000 98.5%, transparent 100%);
+  }
+  .scene.gap-y .bg{
+    -webkit-mask-image:linear-gradient(to bottom, transparent 0, #000 1%, #000 99%, transparent 100%);
+    mask-image:linear-gradient(to bottom, transparent 0, #000 1%, #000 99%, transparent 100%);
+  }
+  .wing.l{-webkit-mask-image:linear-gradient(to left, #000 0, rgba(0,0,0,.55) 35%, transparent 100%); mask-image:linear-gradient(to left, #000 0, rgba(0,0,0,.55) 35%, transparent 100%)}
+  .wing.r{-webkit-mask-image:linear-gradient(to right, #000 0, rgba(0,0,0,.55) 35%, transparent 100%); mask-image:linear-gradient(to right, #000 0, rgba(0,0,0,.55) 35%, transparent 100%)}
+  .wing.t{-webkit-mask-image:linear-gradient(to top, #000 0, rgba(0,0,0,.55) 35%, transparent 100%); mask-image:linear-gradient(to top, #000 0, rgba(0,0,0,.55) 35%, transparent 100%)}
+  .wing.b{-webkit-mask-image:linear-gradient(to bottom, #000 0, rgba(0,0,0,.55) 35%, transparent 100%); mask-image:linear-gradient(to bottom, #000 0, rgba(0,0,0,.55) 35%, transparent 100%)}
+
+  /* glint that sweeps across the VAC-SCENE title (the title picture is used as a stencil) */
+  .shine{
+    position:absolute; pointer-events:none; opacity:.75;
+    -webkit-mask:var(--mask) center/100% 100% no-repeat;
+    mask:var(--mask) center/100% 100% no-repeat;
+    background:linear-gradient(100deg, rgba(255,255,255,0) 0 46%, rgba(255,255,255,.95) 50%, rgba(255,255,255,0) 54% 100%) no-repeat;
+    background-size:300% 100%;
+    background-position:100% 0;
+    animation:shine 6s ease-in-out 1.2s infinite;
+  }
+  @keyframes shine{0%{background-position:100% 0} 30%,100%{background-position:0 0}}
+
+  /* light rays behind the big shield */
+  .rays{
+    position:absolute; pointer-events:none; border-radius:50%;
+    opacity:0; transform:scale(.55);
+    transition:opacity .9s ease, transform 1.3s cubic-bezier(.2,.8,.2,1);
+    -webkit-mask-image:radial-gradient(closest-side, #000 30%, transparent 100%);
+    mask-image:radial-gradient(closest-side, #000 30%, transparent 100%);
+    mix-blend-mode:screen;
+  }
+  .rays i{
+    position:absolute; inset:0; border-radius:50%;
+    background:repeating-conic-gradient(rgba(255,80,120,0) 0deg 6deg, rgba(255,150,180,.55) 9deg, rgba(255,80,120,0) 12deg 20deg);
+    animation:spin 36s linear infinite;
+  }
+  .scene.protected .rays{opacity:.7; transform:scale(1)}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* ---------- orbs ---------- */
+  .slot{position:absolute; pointer-events:none}
+  .slot.gone{visibility:hidden}
+  .orb{
+    position:absolute; inset:0; border:0; padding:0; margin:0;
+    background:none; border-radius:50%; cursor:pointer; pointer-events:auto;
+  }
+  .orb:focus-visible{outline:3px solid #fff; outline-offset:4px}
+  .float{position:absolute; inset:0; display:block; animation:bob var(--dur, 4s) ease-in-out var(--d, 0s) infinite}
+  .float::before{   /* soft glow that breathes behind each orb */
+    content:""; position:absolute; inset:-9%; border-radius:50%; z-index:-1;
+    background:radial-gradient(closest-side, rgba(255,40,90,.55), rgba(255,40,90,.18) 70%, rgba(255,40,90,0));
+    animation:glow var(--dur, 4s) ease-in-out var(--d, 0s) infinite;
+  }
+  .float img{
+    position:absolute; inset:0; width:100%; height:100%; display:block;
+    pointer-events:none; -webkit-user-drag:none; -webkit-touch-callout:none;
+    transition:filter .15s ease;
+  }
+  .orb:active img{filter:brightness(1.18) saturate(1.1)}
+  @keyframes bob{
+    0%,100%{transform:translateY(-2.2%) rotate(-1.2deg)}
+    50%{transform:translateY(2.2%) rotate(1.2deg)}
+  }
+  @keyframes glow{0%,100%{opacity:.55} 50%{opacity:1}}
+
+  /* the shield always sits at its big (artboard 2) size and is shrunk with a transform while small */
+  .slot.shield{
+    transform-origin:50% 50%; will-change:transform;
+    transition:transform 1s cubic-bezier(.3,1.5,.5,1);
+  }
+  .slot.shield.small{
+    transform:translate(var(--sx), var(--sy)) scale(var(--sk));
+    transition:transform .6s cubic-bezier(.55,0,.35,1);
+  }
+  .hint{
+    position:absolute; inset:2%; border-radius:50%; pointer-events:none; opacity:0;
+    border:3px solid rgba(255,190,205,.9);
+    box-shadow:0 0 22px rgba(255,70,120,.75), inset 0 0 22px rgba(255,70,120,.5);
+  }
+  .slot.shield.small .hint{border-width:6px}
+  .scene.idle .hint{animation:hint 2.2s ease-out infinite}
+  @keyframes hint{
+    0%{transform:scale(.97); opacity:.95}
+    80%,100%{transform:scale(1.24); opacity:0}
+  }
+
+  /* ---------- flying things ---------- */
+  .embers{position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:5}
+  .flash{
+    position:absolute; inset:0; pointer-events:none; z-index:7; opacity:0;
+    background:radial-gradient(circle at var(--fx, 50%) var(--fy, 50%),
+      rgba(255,236,242,.95) 0, rgba(255,80,125,.5) calc(var(--fr, 300px) * .35), rgba(255,40,90,0) var(--fr, 300px));
+    mix-blend-mode:screen;
+  }
+  .flash.on{animation:flash .8s ease-out}
+  @keyframes flash{0%{opacity:0} 12%{opacity:1} 100%{opacity:0}}
+  .fx{position:absolute; inset:0; pointer-events:none; z-index:8; overflow:visible}
+  .flyer{
+    position:absolute; left:0; top:0; will-change:transform, opacity;
+    filter:drop-shadow(0 0 14px rgba(255,60,110,.85));
+  }
+  .trail{
+    position:absolute; left:0; top:0; width:14px; height:14px; margin:-7px 0 0 -7px;
+    border-radius:50%; background:radial-gradient(circle, #fff 0%, #ffb3c7 40%, rgba(255,60,110,0) 70%);
+    transform:var(--p);
+    animation:trail .55s ease-out forwards;
+  }
+  @keyframes trail{to{transform:var(--p) scale(.1); opacity:0}}
+  .spark{
+    position:absolute; left:0; top:0; width:8px; height:8px; margin:-4px 0 0 -4px;
+    border-radius:50%; background:var(--c, #ff6b8b);
+    box-shadow:0 0 6px var(--c, #ff6b8b);
+    transform:var(--p);
+    animation:spark .6s cubic-bezier(.2,.7,.3,1) forwards;
+  }
+  @keyframes spark{
+    from{transform:var(--p) scale(1); opacity:1}
+    to{transform:var(--p) translate(var(--dx),var(--dy)) scale(.2); opacity:0}
+  }
+  .ring{
+    position:absolute; left:0; top:0; width:24px; height:24px; margin:-12px 0 0 -12px;
+    border-radius:50%; border:3px solid rgba(255,215,225,.95);
+    box-shadow:0 0 12px rgba(255,70,120,.8);
+    transform:var(--p) scale(.3);
+    animation:ring .7s cubic-bezier(.2,.7,.3,1) forwards;
+  }
+  @keyframes ring{to{transform:var(--p) scale(var(--s, 10)); opacity:0; border-width:1px}}
+
+  /* ---------- floating controls ---------- */
+  .controls{
+    position:fixed; z-index:20;
+    right:max(12px, env(safe-area-inset-right)); bottom:max(12px, env(safe-area-inset-bottom));
+    display:flex; gap:8px;
+  }
+  .ctl{
+    width:40px; height:40px; border-radius:50%;
+    border:1px solid var(--glass-line); background:var(--glass);
+    -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
+    display:grid; place-items:center; cursor:pointer; opacity:.6;
+    transition:opacity .2s, transform .2s;
+  }
+  .ctl[hidden]{display:none}
+  .ctl:hover,.ctl:focus-visible{opacity:1}
+  .ctl:active{transform:scale(.92)}
+  .ctl svg{width:20px; height:20px}
+
+  .error{
+    position:absolute; inset:0; display:grid; place-items:center; text-align:center;
+    padding:24px; background:rgba(0,0,0,.55); line-height:1.6; z-index:10;
+  }
+  .error[hidden]{display:none}
+  .error code{background:rgba(255,255,255,.15); padding:2px 6px; border-radius:6px}
+
+  .ios-haptic{position:fixed; left:-9999px; top:0; width:1px; height:1px; overflow:hidden; opacity:0}
+
+  @media (prefers-reduced-motion: reduce){
+    .float, .float::before, .shine, .rays i{animation:none}
+  }
+</style>
+</head>
+<body>
+<main class="stage" id="stage">
+  <div class="wing l" aria-hidden="true"></div><div class="wing r" aria-hidden="true"></div>
+  <div class="wing t" aria-hidden="true"></div><div class="wing b" aria-hidden="true"></div>
+  <div class="scene" id="scene">
+    <img class="bg" id="bg" alt="Vac-Scene: The Power of Adjuvanted">
+    <span class="shine" id="shine" aria-hidden="true"></span>
+    <div class="rays" id="rays" aria-hidden="true"><i></i></div>
+    <div id="orbs"></div>
+  </div>
+  <canvas class="embers" id="embers" aria-hidden="true"></canvas>
+  <div class="flash" id="flash" aria-hidden="true"></div>
+  <div class="fx" id="fx"></div>
+  <div class="error" id="error" hidden></div>
+</main>
+
+<div class="controls" id="controls">
+  <button class="ctl" id="fsBtn" type="button" aria-label="เต็มจอ" hidden></button>
+  <button class="ctl" id="muteBtn" type="button" aria-label="ปิด/เปิดเสียง"></button>
+</div>
+
+<script>
+/* =====================================================================
+   ตั้งค่า: แก้ตรงนี้ได้เลย
+
+   ตำแหน่งทั้งหมดใช้หน่วย pt ตามอาร์ตบอร์ดใน Illustrator (กว้าง 1440 x สูง 2160)
+   ดูค่าได้จากหน้าต่าง Transform ใน Illustrator โดยตั้งจุดอ้างอิงเป็นมุมซ้ายบน: X, Y = มุมซ้ายบนของรูป
+
+   วิธีเล่น:
+     - แตะโล่ตรงกลาง    = ลูกแก้วโรคทั้ง 4 ลูกถูกดูดเข้าโล่ แล้วโล่ขยายใหญ่ (อาร์ตบอร์ด 2)
+     - แตะลูกแก้วทีละลูก = ส่งเข้าโล่ทีละลูก ครบ 4 ลูกแล้วโล่จะขยายเอง
+     - แตะโล่ใหญ่        = เริ่มใหม่ (ลูกแก้วเด้งกลับที่เดิม)
+     - คีย์บอร์ด: Space/Enter = แตะโล่ · R = เริ่มใหม่ · M = เสียง · F = เต็มจอ
+   ===================================================================== */
+const CONFIG = {
+  background: "img/bg.jpg",            // ภาพพื้นหลัง (อาร์ตบอร์ด 1 ที่เอาลูกแก้วออกแล้ว)
+  artboard: { w: 1440, h: 2160 },      // ขนาดอาร์ตบอร์ด
+
+  // ลูกแก้วโรค (เรียงตามลำดับที่จะบินเข้าโล่เมื่อแตะโล่)
+  risks: [
+    { id: "heart",    label: "โรคหัวใจ",   image: "img/orb-heart.webp",    x: 216, y: 1012, size: 411 },
+    { id: "lungs",    label: "โรคปอด",     image: "img/orb-lungs.webp",    x: 814, y: 1012, size: 411 },
+    { id: "diabetes", label: "โรคเบาหวาน", image: "img/orb-diabetes.webp", x: 957, y: 1573, size: 411 },
+    { id: "kidney",   label: "โรคไต",      image: "img/orb-kidney.webp",   x: 72,  y: 1573, size: 411 },
+  ],
+
+  // โล่: เล็ก = อาร์ตบอร์ด 1, ใหญ่ = อาร์ตบอร์ด 2
+  shield: {
+    label: "โล่ป้องกัน",
+    image: "img/orb-shield.webp",
+    small: { x: 521, y: 1367, size: 398 },
+    big:   { x: 278, y: 1069, size: 884 },
+  },
+
+  // แสงวิ่งผ่านโลโก้ VAC-SCENE (ใส่ mask: "" เพื่อปิด) · ใช้ได้เมื่อเปิดผ่านเว็บ (http/https)
+  titleShine: { mask: "img/title.webp", x: 20, y: 358, w: 1390, h: 521 },
+
+  // สีพื้นที่ว่างรอบภาพ เมื่อสัดส่วนจอไม่เท่ารูป: [ตำแหน่งจากบนลงล่างของรูป 0-1, สี]
+  surround: [[0, "#200001"], [0.3, "#1f0002"], [0.45, "#4a0a2a"], [0.6, "#1e0018"], [0.72, "#3a0630"], [0.86, "#2a0228"], [1, "#180127"]],
+  align: { x: 0.5, y: 0.5 },   // ถ้าภาพไม่เต็มจอด้านไหน ให้ชิด: 0 = ซ้าย/บน, 0.5 = กลาง, 1 = ขวา/ล่าง
+
+  flyGap: 170,          // ระยะห่างระหว่างลูกแก้วแต่ละลูกตอนบินเข้าโล่ (ms)
+  autoReset: 0,         // เริ่มใหม่เองหลังโล่ขยาย (วินาที) · 0 = ไม่เริ่มใหม่เอง ต้องแตะโล่ใหญ่
+
+  sound: true,          // เปิดเสียงเป็นค่าเริ่มต้น
+  volume: 0.9,          // ความดัง 0-1
+  // ใช้ไฟล์เสียงของตัวเองได้ เช่น "sound/pop.mp3" (เว้นว่าง = ใช้เสียงที่สร้างในโปรแกรม)
+  soundFiles: { press: "", whoosh: "", pop: "", charge: "", power: "", reset: "" },
+
+  vibrate: true,        // สั่นบนมือถือ
+  embers: true,         // ประกายไฟลอยขึ้นทั้งจอ
+  hintPulse: true,      // วงแสงกะพริบชวนแตะรอบโล่
+  autoFullscreen: true, // Android: แตะครั้งแรกแล้วเข้าโหมดเต็มจอ (iPhone ทำไม่ได้ ต้องใช้ "เพิ่มไปยังหน้าจอโฮม")
+};
+</script>
+
+<script>
+(() => {
+  "use strict";
+
+  /* ---------------- helpers ---------------- */
+  const $ = (id) => document.getElementById(id);
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const sign = () => (Math.random() < 0.5 ? -1 : 1);
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const store = {
+    get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+  };
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+  /* ---------------- always show the latest published version ---------------- */
+  // Web hosts (e.g. GitHub Pages) let browsers reuse a page for a while. If a newer one is online, reload once.
+  const online = /^https?:$/.test(location.protocol);
+  const pageStamp = Date.parse(document.lastModified) || 0;
+  if (online) {
+    fetch(location.pathname, { cache: "reload" }).then(res => {
+      const live = Date.parse(res.headers.get("last-modified") || "");
+      if (!live || live <= pageStamp + 2000) return;
+      let last = 0;
+      try { last = +sessionStorage.getItem("vacScene.reloadedAt") || 0; } catch {}
+      if (Date.now() - last < 15000) return;   // never get stuck reloading
+      try { sessionStorage.setItem("vacScene.reloadedAt", String(Date.now())); } catch {}
+      location.reload();
+    }).catch(() => {});
+  }
+  // Tag pictures with this version so replaced files show up right after each update.
+  const versioned = (src) => online && pageStamp && !/^(data:|blob:)/.test(src)
+    ? src + (src.includes("?") ? "&" : "?") + "v=" + pageStamp : src;
+  const cssUrl = (src) => `url("${String(src).replace(/["\\]/g, "\\$&")}")`;
+
+  const stage = $("stage"), scene = $("scene"), bgImg = $("bg"), orbsBox = $("orbs");
+  const fx = $("fx"), flash = $("flash"), shine = $("shine"), rays = $("rays"), errorBox = $("error");
+  const AW = CONFIG.artboard.w, AH = CONFIG.artboard.h;
+
+  const topColor = CONFIG.surround[0][1];
+  document.documentElement.style.setProperty("--top", topColor);
+  $("themeColor").setAttribute("content", topColor);
+
+  /* ---------------- build the scene from CONFIG ---------------- */
+  // place an element using artboard units (pt); stored as % so it follows the picture at any size
+  function place(el, x, y, w, h) {
+    el.style.left = (x / AW * 100) + "%";
+    el.style.top = (y / AH * 100) + "%";
+    el.style.width = (w / AW * 100) + "%";
+    el.style.height = (h / AH * 100) + "%";
+  }
+
+  // slot (position / grow) > button (press) > float (idle bob) > img (bounce)
+  function makeOrb(kind, label, src) {
+    const slot = document.createElement("div");
+    slot.className = "slot " + kind;
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "orb";
+    btn.setAttribute("aria-label", label);
+    const fl = document.createElement("span");
+    fl.className = "float";
+    fl.style.setProperty("--d", rand(-4, 0).toFixed(2) + "s");
+    fl.style.setProperty("--dur", rand(3.4, 4.6).toFixed(2) + "s");
+    const img = document.createElement("img");
+    img.src = versioned(src); img.alt = ""; img.draggable = false; img.decoding = "async";
+    fl.appendChild(img); btn.appendChild(fl); slot.appendChild(btn);
+    orbsBox.appendChild(slot);
+    return { slot, btn, img };
+  }
+
+  const risks = CONFIG.risks.map((r, i) => {
+    const o = makeOrb("risk", r.label, r.image);
+    place(o.slot, r.x, r.y, r.size, r.size);
+    return { ...r, ...o, i, state: "home" };   // home → flying → in
+  });
+
+  const SH = CONFIG.shield, BIG = SH.big, SMALL = SH.small;
+  const shield = makeOrb("shield", SH.label, SH.image);
+  place(shield.slot, BIG.x, BIG.y, BIG.size, BIG.size);
+  shield.slot.style.setProperty("--sk", SMALL.size / BIG.size);
+  shield.slot.style.setProperty("--sx", ((SMALL.x + SMALL.size / 2) - (BIG.x + BIG.size / 2)) / BIG.size * 100 + "%");
+  shield.slot.style.setProperty("--sy", ((SMALL.y + SMALL.size / 2) - (BIG.y + BIG.size / 2)) / BIG.size * 100 + "%");
+  shield.slot.classList.add("small");
+  const hint = document.createElement("span");
+  hint.className = "hint"; hint.setAttribute("aria-hidden", "true");
+  shield.slot.appendChild(hint);
+
+  const raySize = BIG.size * 1.9;
+  place(rays, BIG.x + BIG.size / 2 - raySize / 2, BIG.y + BIG.size / 2 - raySize / 2, raySize, raySize);
+
+  const T = CONFIG.titleShine;
+  if (T && T.mask && !reduceMotion) {
+    place(shine, T.x, T.y, T.w, T.h);
+    shine.style.setProperty("--mask", cssUrl(versioned(T.mask)));
+  } else shine.remove();
+
+  /* ---------------- ambient embers ---------------- */
+  const Embers = (() => {
+    const c = $("embers"), g = c.getContext("2d");
+    const on = CONFIG.embers && !reduceMotion && !!g;
+    if (!on) { c.style.display = "none"; return { resize() {}, start() {}, kick() {} }; }
+    const COLORS = ["255,80,120", "255,150,90", "255,200,215", "255,50,95", "230,120,255"];
+    let W = 0, H = 0, dpr = 1, raf = 0, last = 0, boost = 0;
+    const parts = [];
+    const make = (anywhere) => ({
+      x: rand(0, W), y: anywhere ? rand(0, H) : H + rand(4, 30),
+      r: rand(0.6, 2.1), vy: rand(10, 34), sway: rand(5, 18),
+      ph: rand(0, 6.28), sp: rand(0.5, 1.5), c: COLORS[(Math.random() * COLORS.length) | 0],
+    });
+    function resize() {
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      W = stage.clientWidth; H = stage.clientHeight;
+      c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+      const n = Math.round(clamp(W * H / 9000, 24, 80));
+      while (parts.length < n) parts.push(make(true));
+      parts.length = n;
+    }
+    function frame(t) {
+      raf = requestAnimationFrame(frame);
+      const dt = Math.min(0.05, (t - (last || t)) / 1000); last = t;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, W, H);
+      g.globalCompositeOperation = "lighter";
+      const speed = 1 + boost * 5;
+      for (const p of parts) {
+        p.y -= p.vy * speed * dt;
+        p.ph += p.sp * dt;
+        if (p.y < -12) Object.assign(p, make(false));
+        const x = p.x + Math.sin(p.ph) * p.sway;
+        const a = Math.min(1, 0.22 + 0.32 * (0.5 + 0.5 * Math.sin(p.ph * 2.3)) + boost * 0.35);
+        g.fillStyle = `rgba(${p.c},${a * 0.22})`;
+        g.beginPath(); g.arc(x, p.y, p.r * 3.4, 0, 6.2832); g.fill();
+        g.fillStyle = `rgba(${p.c},${a})`;
+        g.beginPath(); g.arc(x, p.y, p.r, 0, 6.2832); g.fill();
+      }
+      boost *= Math.pow(0.2, dt);
+    }
+    function start() { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } }
+    function stop() { cancelAnimationFrame(raf); raf = 0; }
+    document.addEventListener("visibilitychange", () => (document.hidden ? stop() : start()));
+    return { resize, start, kick(v = 1) { boost = Math.max(boost, v); } };
+  })();
+
+  /* ---------------- layout ---------------- */
+  const box = { left: 0, top: 0, width: 0, height: 0 };   // where the artboard sits on the stage (px)
+
+  // Show the whole artboard as large as possible; leftover space gets the surround colours.
+  function layout() {
+    const vw = stage.clientWidth, vh = stage.clientHeight;
+    if (!vw || !vh) return;
+    const ar = AW / AH;
+    const H = Math.min(vw / ar, vh), W = H * ar;
+    box.width = W; box.height = H;
+    box.left = (vw - W) * CONFIG.align.x;
+    box.top = (vh - H) * CONFIG.align.y;
+    Object.assign(scene.style, { left: box.left + "px", top: box.top + "px", width: W + "px", height: H + "px" });
+    scene.classList.toggle("gap-x", vw - W > 1);
+    scene.classList.toggle("gap-y", vh - H > 1);
+    // surround gradient lines up with the picture so its edges blend in
+    const stops = CONFIG.surround.map(([f, c]) => `${c} ${(box.top + f * H).toFixed(1)}px`).join(", ");
+    stage.style.background = `linear-gradient(180deg, ${stops})`;
+    placeWings(vw, vh);
+    Embers.resize();
+  }
+
+  // stretch a thin slice from each edge of the picture across the empty space beside it
+  const wings = {};
+  document.querySelectorAll(".wing").forEach(el => wings[el.classList[1]] = el);
+  function placeWings(vw, vh) {
+    const E = 0.004, o = 40;   // slice = 0.4% of the picture; tuck 40px under it (covers the edge fade, hides the blurred rim)
+    const set = (el, show, l, t, w, h, size, pos) => {
+      el.style.display = show ? "block" : "none";
+      if (!show) return;
+      Object.assign(el.style, { left: l + "px", top: t + "px", width: w + "px", height: h + "px", backgroundSize: size, backgroundPosition: pos });
+    };
+    const gx = box.left, gxr = vw - box.left - box.width, gy = box.top, gyb = vh - box.top - box.height;
+    set(wings.l, gx > 1, 0, box.top, gx + o, box.height, `${(gx + o) / E}px ${box.height}px`, "left top");
+    set(wings.r, gxr > 1, box.left + box.width - o, box.top, gxr + o, box.height, `${(gxr + o) / E}px ${box.height}px`, "right top");
+    set(wings.t, gy > 1, box.left, 0, box.width, gy + o, `${box.width}px ${(gy + o) / E}px`, "left top");
+    set(wings.b, gyb > 1, box.left, box.top + box.height - o, box.width, gyb + o, `${box.width}px ${(gyb + o) / E}px`, "left bottom");
+  }
+  new ResizeObserver(layout).observe(stage);
+
+  /* ---------------- sound (Web Audio, no files needed) ---------------- */
+  const Sound = (() => {
+    let ctx = null, master = null, noiseBuf = null;
+    let on = store.get("vacScene.sound");
+    if (on === null) on = CONFIG.sound;
+    const files = {};
+    Object.entries(CONFIG.soundFiles || {}).forEach(([k, src]) => { if (src) files[k] = new Audio(src); });
+
+    // iPhone mutes website sound while the phone is on silent, but not video sound.
+    // A "playback" audio session (iOS 16.4+) makes these sounds play like a video does;
+    // older iOS gets the same effect from a silent <audio> loop. Must run inside a tap.
+    let unmuteEl = null;
+    function silentWav() {
+      const n = 4410, buf = new ArrayBuffer(44 + n), v = new DataView(buf);
+      const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+      w(0, "RIFF"); v.setUint32(4, 36 + n, true); w(8, "WAVE"); w(12, "fmt ");
+      v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, 44100, true); v.setUint32(28, 44100, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+      w(36, "data"); v.setUint32(40, n, true);
+      new Uint8Array(buf, 44).fill(128);
+      return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+    }
+    function unmuteIOS() {
+      try { if (navigator.audioSession) { navigator.audioSession.type = "playback"; return; } } catch {}
+      if (!isIOS) return;
+      if (!unmuteEl) {
+        unmuteEl = document.createElement("audio");
+        unmuteEl.src = silentWav();
+        unmuteEl.loop = true;
+        unmuteEl.setAttribute("playsinline", "");
+        unmuteEl.setAttribute("x-webkit-airplay", "deny");
+      }
+      unmuteEl.play().catch(() => {});
+    }
+
+    function ensure() {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        ctx = new AC();
+        master = ctx.createGain();
+        master.gain.value = CONFIG.volume;
+        // keeps overlapping sounds loud on small phone speakers without crackling
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -16; comp.knee.value = 10; comp.ratio.value = 4;
+        comp.attack.value = 0.003; comp.release.value = 0.15;
+        master.connect(comp).connect(ctx.destination);
+        noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.8, ctx.sampleRate);
+        const d = noiseBuf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      if (ctx.state !== "running") {   // "suspended", or "interrupted" after a call / app switch on iPhone
+        const p = ctx.resume();
+        if (p && p.catch) p.catch(() => {});
+      }
+      return ctx;
+    }
+    function tone({ f, f2 = f, type = "sine", dur = 0.15, gain = 0.4, at = 0, attack = 0.005 }) {
+      const t = ctx.currentTime + at;
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f, t);
+      if (f2 !== f) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(gain, t + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(master);
+      o.start(t); o.stop(t + dur + 0.02);
+    }
+    function noise({ dur = 0.3, from = 400, to = 2400, gain = 0.2, at = 0 }) {
+      const t = ctx.currentTime + at;
+      const src = ctx.createBufferSource(); src.buffer = noiseBuf;
+      const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 1.2;
+      bp.frequency.setValueAtTime(from, t);
+      bp.frequency.exponentialRampToValueAtTime(to, t + dur);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(gain, t + dur * 0.35);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(bp).connect(g).connect(master);
+      src.start(t); src.stop(t + dur + 0.02);
+    }
+    function playFile(k) {
+      const a = files[k];
+      if (!a) return false;
+      const c = a.cloneNode(); c.volume = CONFIG.volume; c.play().catch(() => {});
+      return true;
+    }
+    const can = (k) => on && !playFile(k) && ensure();
+    const NOTES = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
+
+    return {
+      get on() { return on; },
+      toggle() {
+        on = !on;
+        store.set("vacScene.sound", on);
+        if (on) { unmuteIOS(); ensure(); } else if (unmuteEl) unmuteEl.pause();
+        return on;
+      },
+      unlock() { if (on) { unmuteIOS(); ensure(); } },
+      press() {
+        if (!can("press")) return;
+        tone({ f: 1700, f2: 500, type: "square", dur: 0.05, gain: 0.1 });
+        tone({ f: 420, f2: 680, type: "sine", dur: 0.12, gain: 0.35, at: 0.01 });
+      },
+      whoosh() {
+        if (!can("whoosh")) return;
+        noise({ dur: 0.42, from: 2800, to: 320, gain: 0.2 });   // falling sweep = pulled inward
+      },
+      pop(i) {
+        if (!can("pop")) return;
+        const f = NOTES[i % NOTES.length];
+        tone({ f: f * 0.55, f2: f * 1.25, type: "sine", dur: 0.09, gain: 0.45 });
+        tone({ f: f * 2, type: "triangle", dur: 0.18, gain: 0.12, at: 0.03 });
+      },
+      charge() {
+        if (!can("charge")) return;
+        noise({ dur: 0.48, from: 300, to: 3600, gain: 0.16 });
+        tone({ f: 220, f2: 880, type: "sawtooth", dur: 0.46, gain: 0.06, attack: 0.05 });
+        tone({ f: 330, f2: 1320, type: "sine", dur: 0.46, gain: 0.14, attack: 0.05 });
+      },
+      power() {
+        if (!can("power")) return;
+        tone({ f: 120, f2: 38, type: "sine", dur: 0.8, gain: 0.75 });          // impact
+        noise({ dur: 0.6, from: 2200, to: 180, gain: 0.24 });
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) =>
+          tone({ f, type: "triangle", dur: 1.0, gain: 0.22, at: 0.05 + i * 0.07, attack: 0.01 }));
+        [2093, 2637, 3136, 4186].forEach((f, i) =>
+          tone({ f, type: "sine", dur: 0.55, gain: 0.05, at: 0.4 + i * 0.09, attack: 0.01 }));   // shimmer
+      },
+      reset() {
+        if (!can("reset")) return;
+        noise({ dur: 0.45, from: 500, to: 2800, gain: 0.14 });
+        tone({ f: 980, f2: 330, type: "sine", dur: 0.4, gain: 0.18 });
+      },
+    };
+  })();
+
+  /* ---------------- haptics ---------------- */
+  const Haptic = (() => {
+    const canVibrate = typeof navigator.vibrate === "function";
+    let iosLabel = null;
+    // iOS Safari has no vibrate(); toggling a native <input switch> gives a light haptic tick (iOS 18+).
+    if (!canVibrate && isIOS) {
+      iosLabel = document.createElement("label");
+      iosLabel.className = "ios-haptic"; iosLabel.setAttribute("aria-hidden", "true");
+      const input = document.createElement("input");
+      input.type = "checkbox"; input.setAttribute("switch", ""); input.tabIndex = -1;
+      iosLabel.appendChild(input);
+      iosLabel.addEventListener("click", e => e.stopPropagation());
+      document.body.appendChild(iosLabel);
+    }
+    return {
+      buzz(pattern) {
+        if (!CONFIG.vibrate) return;
+        if (canVibrate) { try { navigator.vibrate(pattern); } catch {} }
+        else if (iosLabel) { iosLabel.click(); }
+      },
+    };
+  })();
+
+  /* ---------------- geometry (all in stage px) ---------------- */
+  function centerOf(el) {
+    const s = stage.getBoundingClientRect(), r = el.getBoundingClientRect();
+    return { x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height / 2, size: r.width };
+  }
+  // where the shield ends up once it has finished growing
+  function bigShieldCenter() {
+    return {
+      x: box.left + (BIG.x + BIG.size / 2) / AW * box.width,
+      y: box.top + (BIG.y + BIG.size / 2) / AH * box.height,
+      size: BIG.size / AW * box.width,
+    };
+  }
+  const unit = () => box.width / 400;   // effects scale with the picture
+
+  /* ---------------- effects ---------------- */
+  function spawn(cls, x, y, extra) {
+    const el = document.createElement("span");
+    el.className = cls;
+    el.style.setProperty("--p", `translate(${x}px, ${y}px)`);
+    if (extra) extra(el);
+    el.addEventListener("animationend", () => el.remove(), { once: true });
+    fx.appendChild(el);
+    return el;
+  }
+  function sparkle(x, y, count = 10, reach = 1) {
+    const colors = ["#ffffff", "#ffd1dc", "#ff8fab", "#ff3d6e", "#ffb36b", "#ffe1a8"];
+    const u = unit();
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + rand(-0.2, 0.2), d = rand(26, 50) * reach * u;
+      spawn("spark", x, y, el => {
+        el.style.setProperty("--dx", Math.cos(a) * d + "px");
+        el.style.setProperty("--dy", Math.sin(a) * d + "px");
+        el.style.setProperty("--c", colors[i % colors.length]);
+      });
+    }
+  }
+  function ring(x, y, size) { spawn("ring", x, y, el => el.style.setProperty("--s", size)); }
+  function doFlash(c) {
+    flash.style.setProperty("--fx", c.x + "px");
+    flash.style.setProperty("--fy", c.y + "px");
+    flash.style.setProperty("--fr", box.width * 0.75 + "px");
+    flash.classList.remove("on"); void flash.offsetWidth; flash.classList.add("on");
+  }
+  function bounce(el, s = 1) {
+    if (reduceMotion) return;
+    const a = 0.12 * s;
+    el.animate([
+      { transform: "scale(1)" },
+      { transform: `scale(${1 + a})` },
+      { transform: `scale(${1 - a * 0.3})` },
+      { transform: "scale(1)" },
+    ], { duration: 320, easing: "ease-out" });
+  }
+  function popIn(el) {
+    el.animate([
+      { transform: "scale(.7)" },
+      { transform: "scale(1.12)", offset: 0.55 },
+      { transform: "scale(1)" },
+    ], { duration: 380, easing: "cubic-bezier(.3,.7,.4,1.3)" });
+  }
+  function press(btn) {
+    if (reduceMotion) return;
+    btn.animate([
+      { transform: "scale(1)" }, { transform: "scale(.93)" }, { transform: "scale(1.05)" }, { transform: "scale(1)" },
+    ], { duration: 380, easing: "ease-out" });
+  }
+  function tapRing(e, btn) {
+    const c = centerOf(btn);
+    const x = e && e.clientX ? e.clientX - stage.getBoundingClientRect().left : c.x;
+    const y = e && e.clientY ? e.clientY - stage.getBoundingClientRect().top : c.y;
+    ring(x, y, 4 * unit());
+  }
+
+  /* ---------------- flight ---------------- */
+  const easeInBack = (t) => { const c1 = 1.3, c3 = c1 + 1; return c3 * t * t * t - c1 * t * t; };     // pulls back, then rushes in
+  const easeOutBack = (t) => { const c1 = 1.5, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); }; // overshoots, settles
+
+  function flyer(src, size) {
+    const img = document.createElement("img");
+    img.className = "flyer"; img.alt = ""; img.src = versioned(src);
+    img.style.width = img.style.height = size + "px";
+    fx.appendChild(img);
+    return img;
+  }
+  // move el from p0 to p2 along a curve that bends sideways by `curve` (fraction of the distance)
+  function fly(el, p0, p2, { dur, curve, ease, rot = [0, 0], scale, opacity, trail, onEnd }) {
+    if (reduceMotion) { dur *= 0.6; rot = [0, 0]; trail = false; }
+    const d = Math.hypot(p2.x - p0.x, p2.y - p0.y) || 1;
+    const nx = -(p2.y - p0.y) / d, ny = (p2.x - p0.x) / d;
+    const ctrl = { x: (p0.x + p2.x) / 2 + nx * d * curve, y: (p0.y + p2.y) / 2 + ny * d * curve };
+    const t0 = performance.now();
+    let frame = 0;
+    (function step() {
+      const t = clamp((performance.now() - t0) / dur, 0, 1), e = ease(t), u = 1 - e;
+      const x = u * u * p0.x + 2 * u * e * ctrl.x + e * e * p2.x;
+      const y = u * u * p0.y + 2 * u * e * ctrl.y + e * e * p2.y;
+      const r = rot[0] + (rot[1] - rot[0]) * clamp(e, 0, 1);
+      el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${r}deg) scale(${Math.max(0, scale(t))})`;
+      el.style.opacity = String(clamp(opacity(t), 0, 1));
+      if (trail && ++frame % 2 === 0 && t > 0.12 && t < 0.9) spawn("trail", x, y);
+      if (t < 1) requestAnimationFrame(step);
+      else onEnd && onEnd();
+    })();
+  }
+
+  /* ---------------- the story ---------------- */
+  // risks → charging → protected → resetting → risks
+  let phase = "risks";
+  let resetTimer = 0, hintTimer = 0;
+
+  function refreshHint() {
+    const flying = risks.some(r => r.state === "flying");
+    const idle = (phase === "risks" && !flying) || phase === "protected";
+    scene.classList.toggle("idle", CONFIG.hintPulse && idle);
+    shield.btn.setAttribute("aria-label", phase === "protected" ? "แตะเพื่อเริ่มใหม่" : SH.label + ": แตะเพื่อปกป้อง");
+  }
+
+  // one risk orb is pulled into the shield
+  function absorb(r, delay = 0) {
+    if (phase !== "risks" || r.state !== "home") return;
+    r.state = "flying";
+    refreshHint();
+    setTimeout(() => {
+      const from = centerOf(r.img), to = centerOf(shield.img);
+      r.slot.classList.add("gone");
+      const el = flyer(r.image, from.size);
+      el.style.transform = `translate(${from.x}px, ${from.y}px) translate(-50%, -50%)`;
+      Sound.whoosh();
+      Embers.kick(0.35);
+      fly(el, from, to, {
+        dur: rand(700, 800), curve: rand(0.18, 0.32) * sign(), ease: easeInBack,
+        rot: [0, rand(120, 240) * sign()], trail: true,
+        scale: (t) => (t < 0.18 ? 1 + 0.14 * (t / 0.18) : 1.14 - 0.98 * Math.pow((t - 0.18) / 0.82, 1.6)),
+        opacity: (t) => (t > 0.82 ? (1 - t) / 0.18 : 1),
+        onEnd: () => { el.remove(); land(r); },
+      });
+    }, delay);
+  }
+
+  function land(r) {
+    r.state = "in";
+    const n = risks.filter(x => x.state === "in").length;
+    const c = centerOf(shield.img);
+    sparkle(c.x, c.y, 10, 1);
+    ring(c.x, c.y, 5 * unit());
+    bounce(shield.img, 1);
+    Sound.pop(n - 1);
+    Haptic.buzz(22);
+    if (n === risks.length) powerUp();
+    else refreshHint();
+  }
+
+  // all four are in: the shield charges up and grows into artboard 2
+  function powerUp() {
+    phase = "charging";
+    refreshHint();
+    Sound.charge();
+    Haptic.buzz([12, 40, 12, 40, 12]);
+    if (!reduceMotion) {
+      const a = 1.6;
+      shield.btn.animate([
+        { transform: "translate(0,0)" }, { transform: `translate(${-a}%, ${a * 0.5}%)` },
+        { transform: `translate(${a}%, ${-a * 0.4}%)` }, { transform: `translate(${-a * 0.7}%, ${-a * 0.3}%)` },
+        { transform: `translate(${a * 0.7}%, ${a * 0.4}%)` }, { transform: "translate(0,0)" },
+      ], { duration: 150, iterations: 3 });
+    }
+    shield.img.animate([
+      { filter: "brightness(1)" }, { filter: "brightness(1.7) saturate(1.25)", offset: 0.6 }, { filter: "brightness(1)" },
+    ], { duration: 900, easing: "ease-out" });
+
+    setTimeout(() => {
+      const c = bigShieldCenter();
+      shield.slot.classList.remove("small");
+      scene.classList.add("protected");
+      doFlash(c);
+      ring(c.x, c.y, c.size / 14);
+      setTimeout(() => ring(c.x, c.y, c.size / 9), 140);
+      sparkle(c.x, c.y, 30, 3.4);
+      Embers.kick(1);
+      Sound.power();
+      Haptic.buzz([60, 40, 140]);
+      setTimeout(() => {
+        phase = "protected";
+        if (CONFIG.autoReset > 0) resetTimer = setTimeout(reset, CONFIG.autoReset * 1000);
+        hintTimer = setTimeout(refreshHint, 2600);   // later, invite a tap to play again
+        shield.btn.setAttribute("aria-label", "แตะเพื่อเริ่มใหม่");
+      }, 1000);
+    }, 460);
+  }
+
+  // back to artboard 1: the shield shrinks and the orbs bounce back to their places
+  function reset() {
+    if (phase !== "protected") return;
+    phase = "resetting";
+    clearTimeout(resetTimer); clearTimeout(hintTimer);
+    refreshHint();
+    Sound.reset();
+    const c0 = centerOf(shield.img);
+    sparkle(c0.x, c0.y, 14, 2.2);
+    shield.slot.classList.add("small");
+    scene.classList.remove("protected");
+    let back = 0;
+    setTimeout(() => {
+      risks.forEach((r, k) => setTimeout(() => {
+        const from = centerOf(shield.img), to = centerOf(r.img);   // the hidden orb still holds its place
+        const el = flyer(r.image, to.size);
+        el.style.opacity = "0";
+        fly(el, from, to, {
+          dur: rand(620, 720), curve: rand(0.15, 0.3) * (k % 2 ? 1 : -1), ease: easeOutBack,
+          rot: [rand(120, 200) * sign(), 0], trail: true,
+          scale: (t) => 0.2 + 0.8 * Math.min(1, t / 0.7),
+          opacity: (t) => (t < 0.12 ? t / 0.12 : 1),
+          onEnd: () => {
+            el.remove();
+            r.slot.classList.remove("gone");
+            r.state = "home";
+            popIn(r.img);
+            const p = centerOf(r.img);
+            sparkle(p.x, p.y, 8, 0.9);
+            Sound.pop(k);
+            Haptic.buzz(15);
+            if (++back === risks.length) { phase = "risks"; refreshHint(); }
+          },
+        });
+      }, k * 110));
+    }, 300);
+  }
+
+  // if this tap just switched to full screen, let the screen settle before things fly
+  const settle = (fn) => (performance.now() - fsRequestedAt < 200 ? setTimeout(fn, 380) : fn());
+
+  shield.btn.addEventListener("click", (e) => {
+    Sound.unlock();
+    if (phase === "risks") {
+      const left = risks.filter(r => r.state === "home");
+      if (!left.length) return;
+      Sound.press(); Haptic.buzz(15); press(shield.btn); tapRing(e, shield.btn);
+      settle(() => left.forEach((r, k) => absorb(r, 60 + k * CONFIG.flyGap)));
+    } else if (phase === "protected") {
+      Sound.press(); Haptic.buzz(15); press(shield.btn); tapRing(e, shield.btn);
+      settle(reset);
+    }
+  });
+  risks.forEach(r => r.btn.addEventListener("click", (e) => {
+    Sound.unlock();
+    if (phase !== "risks" || r.state !== "home") return;
+    Sound.press(); Haptic.buzz(15); tapRing(e, r.btn);
+    settle(() => absorb(r, 0));
+  }));
+
+  /* ---------------- sound + fullscreen buttons ---------------- */
+  const muteBtn = $("muteBtn");
+  const ICON_ON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>`;
+  const ICON_OFF = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg>`;
+  function renderMute() { muteBtn.innerHTML = Sound.on ? ICON_ON : ICON_OFF; muteBtn.setAttribute("aria-pressed", String(!Sound.on)); }
+  muteBtn.addEventListener("click", (e) => { e.stopPropagation(); Sound.toggle(); renderMute(); });
+  renderMute();
+
+  // Fullscreen exists on Android / desktop browsers; iPhone browsers don't offer it (use Add to Home Screen there).
+  const fsBtn = $("fsBtn");
+  const root = document.documentElement;
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const standalone = matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches || navigator.standalone === true;
+  const ICON_FS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>`;
+  const ICON_FS_EXIT = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>`;
+  function renderFs() { fsBtn.innerHTML = fsEl() ? ICON_FS_EXIT : ICON_FS; }
+  function enterFullscreen() {
+    try {
+      const p = (root.requestFullscreen || root.webkitRequestFullscreen).call(root, { navigationUI: "hide" });
+      if (p && p.catch) p.catch(() => {});
+    } catch {}
+  }
+  function toggleFullscreen() {
+    if (fsEl()) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch {} }
+    else enterFullscreen();
+  }
+  const fsSupported = !standalone && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  if (fsSupported) {
+    fsBtn.hidden = false;
+    renderFs();
+    fsBtn.addEventListener("click", (e) => { e.stopPropagation(); toggleFullscreen(); });
+    document.addEventListener("fullscreenchange", renderFs);
+    document.addEventListener("webkitfullscreenchange", renderFs);
+  }
+  // Phones (Android): the first tap anywhere switches to full screen. Browsers only allow it from a tap, never on load.
+  let fsRequestedAt = -1e9, autoFsDone = false;
+  if (CONFIG.autoFullscreen && fsSupported && matchMedia("(pointer: coarse)").matches) {
+    document.addEventListener("click", (e) => {
+      if (autoFsDone || fsEl() || e.target.closest(".controls")) return;
+      autoFsDone = true;
+      fsRequestedAt = performance.now();
+      enterFullscreen();
+    }, true);
+  }
+
+  /* ---------------- keyboard ---------------- */
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    const k = e.key.toLowerCase();
+    const onButton = e.target.closest && e.target.closest("button");
+    if ((k === " " || k === "enter") && !onButton) { e.preventDefault(); shield.btn.click(); }
+    else if (k === "r") reset();
+    else if (k === "m") { Sound.toggle(); renderMute(); }
+    else if (k === "f" && fsSupported) toggleFullscreen();
+  });
+
+  /* ---------------- go ---------------- */
+  function loadImage(src, retried) {
+    return new Promise((resolve, reject) => {
+      const probe = new Image();
+      probe.onload = () => resolve(probe);
+      probe.onerror = () => {
+        if (!retried) setTimeout(() => loadImage(src, true).then(resolve, reject), 800);   // patchy mobile data: try once more
+        else reject(src);
+      };
+      probe.src = versioned(src);
+    });
+  }
+  const orbLoads = [...CONFIG.risks.map(r => r.image), SH.image].map(src => loadImage(src).catch(() => null));
+  loadImage(CONFIG.background).then(() => {
+    bgImg.src = versioned(CONFIG.background);
+    document.documentElement.style.setProperty("--img", cssUrl(versioned(CONFIG.background)));
+    layout();
+    // show once the orbs are in too (or after a moment, whichever comes first)
+    Promise.race([Promise.all(orbLoads), new Promise(r => setTimeout(r, 2500))]).then(() => {
+      scene.classList.add("ready");
+      stage.classList.add("ready");
+      refreshHint();
+      Embers.start();
+    });
+  }).catch((src) => {
+    const msg = document.createElement("div");
+    msg.innerHTML = `ไม่พบรูปภาพ<br><code></code><br><small>วางไฟล์ไว้ในโฟลเดอร์ img/ ข้างไฟล์ index.html<br>หรือแก้ค่า <b>background</b> ใน CONFIG</small>`;
+    msg.querySelector("code").textContent = src;
+    errorBox.replaceChildren(msg);
+    errorBox.hidden = false;
+  });
+})();
+</script>
+</body>
+</html>

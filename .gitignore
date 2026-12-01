@@ -1,0 +1,4 @@
+# Illustrator source (25MB); the page uses the pieces exported to img/
+*.ai
+# QR codes for printing stay on this computer
+qr-code*
