@@ -118,6 +118,7 @@
   }
   .slot.vanish .orb{pointer-events:none}
   .slot.chosen{z-index:2}
+  .slot.gone{visibility:hidden}                          /* the picked orb, once it has shattered */
   .slot.deco .orb{pointer-events:none; cursor:default}   /* shown, but not an option */
   .orb{
     position:absolute; inset:0; border:0; padding:0; margin:0;
@@ -162,19 +163,32 @@
     50%{transform:translate(.7%, -.5%)} 75%{transform:translate(-.5%, -.6%)}
   }
 
-  /* ---------- power gauge around the picked orb ---------- */
+  /* ---------- power gauge around the picked orb (drawn on a canvas as a light streak) ---------- */
   .gauge{
-    position:absolute; z-index:3; pointer-events:none; overflow:visible;
+    position:absolute; z-index:3; pointer-events:none;
     opacity:0; transform:scale(.82);
     transition:opacity .35s ease, transform .5s cubic-bezier(.3,1.4,.5,1);
-    filter:drop-shadow(0 0 calc(var(--u, 4px) * 1.1) rgba(255,70,120,.9));
   }
   .gauge.on{opacity:1; transform:scale(1)}
-  .gauge.full{opacity:0; transform:scale(1.28); transition:opacity .45s ease .1s, transform .55s cubic-bezier(.2,.8,.3,1)}
-  .gauge .track{fill:none; stroke:rgba(255,190,210,.2); stroke-width:2.2}
-  .gauge .bar{fill:none; stroke:url(#gaugeGrad); stroke-width:2.8; stroke-linecap:round; stroke-dasharray:0.001 100; transition:stroke-dasharray .2s ease-out}
-  .gauge .headg{transform-box:view-box; transform-origin:50% 50%; transition:transform .2s ease-out}
-  .gauge .head{fill:#fff}
+  .gauge.full{opacity:0; transform:scale(1.3); transition:opacity .5s ease .12s, transform .6s cubic-bezier(.2,.8,.3,1)}
+
+  /* ---------- the burst ---------- */
+  .cracks{
+    position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none;
+    filter:drop-shadow(0 0 calc(var(--u, 4px) * .5) rgba(255,255,255,.95)) drop-shadow(0 0 calc(var(--u, 4px) * 1.8) rgba(255,70,130,.95));
+  }
+  .cracks path{
+    fill:none; stroke:#fff; stroke-width:.95; stroke-linecap:round; stroke-linejoin:round;
+    stroke-dasharray:1; stroke-dashoffset:1; animation:crack .22s ease-out var(--cd, 0s) forwards;
+  }
+  .cracks path.thin{stroke-width:.55}
+  @keyframes crack{to{stroke-dashoffset:0}}
+  .beam{
+    position:absolute; left:0; top:0; transform-origin:0 50%; pointer-events:none; border-radius:50%;
+    background:linear-gradient(90deg, #fff 0%, rgba(255,210,225,.92) 16%, rgba(255,85,140,.55) 52%, rgba(255,60,120,0) 100%);
+  }
+  .beam.wide{filter:blur(calc(var(--u, 4px) * 1.4)); background:linear-gradient(90deg, rgba(255,235,242,.9) 0%, rgba(255,95,145,.45) 50%, rgba(255,60,120,0) 100%)}
+  .scene.blast .rays{opacity:1; transform:scale(1.25); transition:opacity .15s ease, transform .5s cubic-bezier(.2,.8,.3,1)}
 
   /* "tap tap tap" prompt */
   .caption{
@@ -207,7 +221,11 @@
     background-size:300% 100%; background-position:100% 0;
   }
   .headline.glint .headshine{animation:shine 4.5s ease-in-out .2s infinite}
-  .shard{position:absolute; left:0; top:0; pointer-events:none; will-change:transform, opacity}
+  .shard{
+    position:absolute; left:0; top:0; pointer-events:none; will-change:transform, opacity;
+    filter:drop-shadow(0 0 calc(var(--u, 4px) * .5) rgba(255,215,228,.95)) drop-shadow(0 0 calc(var(--u, 4px) * 1.6) rgba(255,60,120,.75));
+  }
+  .shard img{display:block; width:100%; height:100%}
 
   /* ---------- effects ---------- */
   .embers{position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:5}
@@ -218,6 +236,7 @@
     mix-blend-mode:screen;
   }
   .flash.on{animation:flash .8s ease-out}
+  .flash.pop{animation:flash .45s ease-out}
   @keyframes flash{0%{opacity:0} 12%{opacity:1} 100%{opacity:0}}
   .fx{position:absolute; inset:0; pointer-events:none; z-index:8; overflow:visible}
   .spark{
@@ -282,18 +301,7 @@
     <canvas class="galaxy" id="galaxy" aria-hidden="true"></canvas>
     <div class="rays" id="rays" aria-hidden="true"><i></i></div>
     <div id="orbs" role="group" aria-label="เลือก 1 ข้อ"></div>
-    <svg class="gauge" id="gauge" viewBox="0 0 100 100" aria-hidden="true">
-      <defs>
-        <linearGradient id="gaugeGrad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#ff2d6f"/><stop offset=".55" stop-color="#ff7a45"/><stop offset="1" stop-color="#ffe9b0"/>
-        </linearGradient>
-      </defs>
-      <g transform="rotate(-90 50 50)">
-        <circle class="track" cx="50" cy="50" r="46"/>
-        <circle class="bar" id="gaugeBar" cx="50" cy="50" r="46" pathLength="100"/>
-      </g>
-      <g class="headg" id="gaugeHead"><circle class="head" cx="50" cy="4" r="2.3"/></g>
-    </svg>
+    <canvas class="gauge" id="gauge" aria-hidden="true"></canvas>
     <div class="headline" id="headline"><img alt="Protect 50+ patient story. Start with you"><span class="headshine"></span></div>
   </div>
   <canvas class="embers" id="embers" aria-hidden="true"></canvas>
@@ -372,7 +380,7 @@ const CONFIG = {
   sound: true,          // เปิดเสียงเป็นค่าเริ่มต้น
   volume: 0.9,          // ความดัง 0-1
   // ใช้ไฟล์เสียงของตัวเองได้ เช่น "sound/pop.mp3" (เว้นว่าง = ใช้เสียงที่สร้างในโปรแกรม)
-  soundFiles: { press: "", pop: "", whoosh: "", arrive: "", shake: "", tap: "", charge: "", shatter: "", reveal: "", reset: "" },
+  soundFiles: { press: "", pop: "", whoosh: "", arrive: "", shake: "", tap: "", charge: "", crack: "", shatter: "", reveal: "", reset: "" },
 
   vibrate: true,        // สั่นเครื่องบนมือถือ
   embers: true,         // ประกายไฟลอยขึ้นทั้งจอ
@@ -493,9 +501,8 @@ const CONFIG = {
     place(slot, P.x, P.y, P.size, P.size);
     return { slot, btn, img };
   })();
-  const gauge = $("gauge"), gaugeBar = $("gaugeBar"), gaugeHead = $("gaugeHead");
-  const GS = P.size * 1.17;   // the gauge ring sits just outside the orb's glow
-  place(gauge, P.x + P.size / 2 - GS / 2, P.y + P.size / 2 - GS / 2, GS, GS);
+  const GS = P.size * 1.4;    // gauge canvas; the ring itself is drawn at 1.17 × the orb, just outside its glow
+  place($("gauge"), P.x + P.size / 2 - GS / 2, P.y + P.size / 2 - GS / 2, GS, GS);
   const headline = $("headline");
   place(headline, P.x + P.size / 2 - HL.w / 2, P.y + P.size / 2 - HL.h / 2 + (HL.dy || 0), HL.w, HL.h);
   headline.querySelector("img").src = versioned(HL.image);
@@ -622,6 +629,137 @@ const CONFIG = {
     };
   })();
 
+  /* ---------------- power gauge: a light streak that winds around the picked orb ---------------- */
+  // white-hot core inside a pink→orange glow (like the galaxy rings), a fading comet tail, a star flare at the head,
+  // a glint running along the filled part, energy ticks that light up, and faint rings turning both ways.
+  const Gauge = (() => {
+    const c = $("gauge"), g = c.getContext("2d");
+    const RING = 0.585 / 0.7;          // ring radius as a share of half the canvas (canvas = 1.4 × orb, ring = 1.17 × orb)
+    const conic = !!(g && g.createConicGradient);
+    const TAU = Math.PI * 2, TOP = -Math.PI / 2;
+    let level = 0, shown = 0, pulse = 0, white = 0, t = 0, raf = 0, last = 0, stopAt = 0;
+
+    function resize() {
+      const w = c.offsetWidth;
+      if (!w || !g) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      c.width = c.height = Math.round(w * dpr);
+      draw();
+    }
+    const circle = (r, w, style) => { g.lineWidth = w; g.strokeStyle = style; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); };
+    function streak(R, a1, w, alpha, hot) {
+      let style = `rgba(255,90,140,${alpha})`;
+      if (conic) {
+        const s = Math.max(shown, 0.0001), cg = g.createConicGradient(TOP, 0, 0);
+        cg.addColorStop(0, "rgba(255,40,110,0)");
+        cg.addColorStop(s * 0.35, `rgba(255,45,115,${0.55 * alpha})`);
+        cg.addColorStop(s * 0.82, hot ? `rgba(255,205,220,${alpha})` : `rgba(255,95,95,${alpha})`);
+        cg.addColorStop(s, hot ? `rgba(255,255,255,${alpha})` : `rgba(255,205,150,${alpha})`);
+        cg.addColorStop(Math.min(1, s + 0.0001), "rgba(0,0,0,0)");
+        style = cg;
+      }
+      g.lineWidth = w; g.strokeStyle = style; g.lineCap = "round";
+      g.beginPath(); g.arc(0, 0, R, TOP, a1); g.stroke();
+    }
+    function flare(x, y, len, lw, rot) {   // four long arms and four short ones, like the glints on the orbs
+      g.save(); g.translate(x, y); g.rotate(rot);
+      for (let k = 0; k < 8; k++) {
+        const L = k % 2 ? len * 0.42 : len, a = k * Math.PI / 4;
+        const lg = g.createLinearGradient(0, 0, Math.cos(a) * L, Math.sin(a) * L);
+        lg.addColorStop(0, "rgba(255,255,255,.95)"); lg.addColorStop(1, "rgba(255,170,200,0)");
+        g.strokeStyle = lg; g.lineWidth = k % 2 ? lw * 0.45 : lw * 0.7; g.lineCap = "round";
+        g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * L, Math.sin(a) * L); g.stroke();
+      }
+      g.restore();
+    }
+    function draw() {
+      const S = c.width;
+      if (!S || !g) return;
+      const h = S / 2, R = h * RING, lw = S * 0.011;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, S, S);
+      g.setTransform(1, 0, 0, 1, h, h);
+      g.globalCompositeOperation = "lighter";
+      // glass track
+      circle(R, lw * 2.2, "rgba(255,90,140,.08)");
+      circle(R, lw * 0.5, "rgba(255,200,215,.22)");
+      // faint energy rings turning both ways
+      g.setLineDash([lw * 1.4, lw * 4.6]);
+      g.save(); g.rotate(t * 0.6); circle(R * 0.93, lw * 0.45, `rgba(255,150,190,${0.14 + 0.24 * shown})`); g.restore();
+      g.setLineDash([lw * 9, lw * 11]);
+      g.save(); g.rotate(-t * 0.35); circle(R * 1.075, lw * 0.35, `rgba(255,180,130,${0.1 + 0.2 * shown})`); g.restore();
+      g.setLineDash([]);
+      // energy ticks
+      const N = 60;
+      g.lineCap = "round";
+      for (let i = 0; i < N; i++) {
+        const f = i / N, lit = f < shown, a = TOP + f * TAU;
+        const r0 = R + lw * 2.3, r1 = R + lw * (lit ? 4.2 : 3.3);
+        g.lineWidth = lw * (lit ? 0.6 : 0.45);
+        g.strokeStyle = lit ? `rgba(255,${(140 + 90 * f) | 0},${(175 - 95 * f) | 0},${0.55 + 0.4 * f})` : "rgba(255,170,200,.13)";
+        g.beginPath(); g.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); g.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); g.stroke();
+      }
+      if (shown > 0.003) {
+        const a1 = TOP + shown * TAU;
+        streak(R, a1, lw * 7, 0.08 + 0.1 * pulse);    // halo
+        streak(R, a1, lw * 3.4, 0.24 + 0.18 * pulse); // glow
+        streak(R, a1, lw * 1.5, 0.95);                // body
+        streak(R, a1, lw * 0.55, 0.95, true);         // white-hot core
+        // a glint running from the tail to the head
+        if (conic && !reduceMotion) {
+          const p = ((t * 0.9) % 1) * shown, band = 0.035;
+          const s0 = Math.max(0, p - band), s1 = Math.min(shown, p + band);   // s0 <= p <= s1
+          const cg = g.createConicGradient(TOP, 0, 0);
+          cg.addColorStop(0, "rgba(255,255,255,0)");
+          cg.addColorStop(s0, "rgba(255,255,255,0)");
+          cg.addColorStop(p, "rgba(255,255,255,.85)");
+          cg.addColorStop(s1, "rgba(255,255,255,0)");
+          g.lineWidth = lw * 1.6; g.strokeStyle = cg; g.lineCap = "butt";
+          g.beginPath(); g.arc(0, 0, R, TOP, a1); g.stroke();
+        }
+        // the head: a hot glow and a turning star flare
+        const hx = Math.cos(a1) * R, hy = Math.sin(a1) * R, fr = lw * (5.5 + 4 * pulse);
+        const rg = g.createRadialGradient(hx, hy, 0, hx, hy, fr);
+        rg.addColorStop(0, "rgba(255,255,255,1)"); rg.addColorStop(0.25, "rgba(255,215,228,.9)");
+        rg.addColorStop(0.6, "rgba(255,80,130,.35)"); rg.addColorStop(1, "rgba(255,60,120,0)");
+        g.fillStyle = rg; g.beginPath(); g.arc(hx, hy, fr, 0, TAU); g.fill();
+        flare(hx, hy, lw * (10 + 7 * pulse), lw, t * 1.3);
+      }
+      if (white > 0.01) {   // full: the whole ring flashes white
+        circle(R, lw * 9, `rgba(255,140,185,${0.35 * white})`);
+        circle(R, lw * 3, `rgba(255,255,255,${white})`);
+      }
+    }
+    function frame(now) {
+      raf = requestAnimationFrame(frame);
+      const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
+      t += dt;
+      shown += (level - shown) * (1 - Math.pow(0.0004, dt));   // glides to the new level in about a tenth of a second
+      pulse *= Math.pow(0.03, dt);
+      white *= Math.pow(0.08, dt);
+      draw();
+      if (stopAt && now > stopAt) stop();
+    }
+    function start() { stopAt = 0; if (!raf && g) { last = 0; raf = requestAnimationFrame(frame); } }
+    function stop() { cancelAnimationFrame(raf); raf = 0; stopAt = 0; }
+    const stopSoon = (ms) => { stopAt = performance.now() + ms; };
+    document.addEventListener("visibilitychange", () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else if (c.classList.contains("on")) start(); });
+
+    return {
+      resize,
+      show() { c.classList.remove("full"); c.classList.add("on"); start(); },
+      set(v) { level = v; pulse = 1; },
+      full() { level = 1; white = 1; pulse = 1; c.classList.add("full"); stopSoon(1000); },
+      hide() { c.classList.remove("on"); stopSoon(700); },
+      reset() { stop(); level = shown = pulse = white = 0; c.classList.remove("on", "full"); draw(); },
+      head() {   // where the head of the streak is, in stage px
+        const s = stage.getBoundingClientRect(), r = c.getBoundingClientRect();
+        const a = TOP + shown * TAU, R = r.width / 2 * RING;
+        return { x: r.left - s.left + r.width / 2 + Math.cos(a) * R, y: r.top - s.top + r.height / 2 + Math.sin(a) * R };
+      },
+    };
+  })();
+
   /* ---------------- layout ---------------- */
   const box = { left: 0, top: 0, width: 0, height: 0 };   // where the artboard sits on the stage (px)
 
@@ -641,7 +779,8 @@ const CONFIG = {
     const stops = CONFIG.surround.map(([f, c]) => `${c} ${(box.top + f * H).toFixed(1)}px`).join(", ");
     stage.style.background = `linear-gradient(180deg, ${stops})`;
     placeWings(vw, vh);
-    scene.style.setProperty("--u", (box.width / 100) + "px");
+    stage.style.setProperty("--u", (box.width / 100) + "px");   // 1% of the picture's width, for effects sized in CSS
+    Gauge.resize();
     // tap prompt: in the empty band under the picture when there is one, otherwise just above the gauge
     const gapB = vh - box.top - box.height;
     if (gapB >= 72) {
@@ -814,6 +953,11 @@ const CONFIG = {
         tone({ f: 220, f2: 1320, type: "sawtooth", dur: 0.48, gain: 0.06, attack: 0.05 });
         tone({ f: 330, f2: 1760, type: "sine", dur: 0.48, gain: 0.14, attack: 0.05 });
       },
+      crack() {    // a crack shoots across the orb
+        if (!can("crack")) return;
+        noise({ dur: 0.07, from: 6000, to: 2600, gain: 0.26 });
+        tone({ f: rand(1800, 3200), f2: rand(800, 1400), type: "square", dur: 0.04, gain: 0.05 });
+      },
       shatter() {  // the orb bursts like glass
         if (!can("shatter")) return;
         tone({ f: 110, f2: 36, type: "sine", dur: 0.7, gain: 0.8 });
@@ -898,11 +1042,30 @@ const CONFIG = {
     }
   }
   function ring(x, y, size) { spawn("ring", x, y, el => el.style.setProperty("--s", size)); }
-  function doFlash(c) {
+  function doFlash(c, reach = 0.75, kind = "on") {
     flash.style.setProperty("--fx", c.x + "px");
     flash.style.setProperty("--fy", c.y + "px");
-    flash.style.setProperty("--fr", box.width * 0.75 + "px");
-    flash.classList.remove("on"); void flash.offsetWidth; flash.classList.add("on");
+    flash.style.setProperty("--fr", box.width * reach + "px");
+    flash.classList.remove("on", "pop"); void flash.offsetWidth; flash.classList.add(kind);
+  }
+  // shafts of light shooting out from c
+  function beams(c, count = 18, reach = 1) {
+    if (reduceMotion) return;
+    const u = unit() * 4;   // ≈ 1% of the picture's width
+    for (let i = 0; i < count; i++) {
+      const wide = i % 3 === 0, el = document.createElement("span");
+      el.className = "beam" + (wide ? " wide" : "");
+      const len = box.width * rand(0.8, 1.5) * reach, h = (wide ? rand(6, 9.5) : rand(1.3, 2.8)) * u * Math.min(1, reach + 0.3);
+      const ang = (i / count) * 360 + rand(-9, 9);
+      Object.assign(el.style, { width: len + "px", height: h + "px" });
+      const tf = (sx, out) => `translate(${c.x}px, ${c.y - h / 2}px) rotate(${ang}deg) translateX(${out}px) scaleX(${sx})`;
+      fx.appendChild(el);
+      el.animate([
+        { transform: tf(0.04, 0), opacity: 0 },
+        { transform: tf(0.75, 0), opacity: 1, offset: 0.16 },
+        { transform: tf(1, len * 0.3), opacity: 0 },
+      ], { duration: rand(700, 1050), delay: rand(0, 80), easing: "cubic-bezier(.2,.7,.3,1)", fill: "both" }).onfinish = () => el.remove();
+    }
   }
   function bounce(el, s = 1) {
     const a = 0.12 * s;
@@ -1019,18 +1182,12 @@ const CONFIG = {
   }
 
   /* ----- charge: tap tap tap to fill the gauge ----- */
-  function setGauge(v) {
-    gaugeBar.style.strokeDasharray = `${Math.max(0.001, v * 100)} 100`;
-    gaugeHead.style.transform = `rotate(${v * 360}deg)`;
-  }
-
   function startCharge() {
     phase = "charge";
     level = 0;
     lastTap = performance.now();
-    setGauge(0);
-    gauge.classList.remove("full");
-    gauge.classList.add("on");
+    Gauge.reset();
+    Gauge.show();
     scene.classList.add("await-tap");
     if (caption.textContent) caption.classList.add("on");
     // nobody tapping for a while: a gentle shake as a nudge
@@ -1047,10 +1204,11 @@ const CONFIG = {
     level = Math.min(1, level + 1 / taps);
     lastTap = performance.now();
     scene.classList.remove("await-tap");
-    setGauge(level);
-    const c = centerOf(picked.img);
+    Gauge.set(level);
+    const c = centerOf(picked.img), hd = Gauge.head();
     if (e && e.clientX) tapRing(e, picked.btn);
-    sparkle(c.x, c.y, 6, 1.4 + level * 1.6);
+    sparkle(c.x, c.y, 5, 1.4 + level * 1.6);
+    sparkle(hd.x, hd.y, 5, 0.6 + level * 0.5);    // sparks shed from the head of the gauge
     if (!reduceMotion) bounce(picked.img, 0.35 + level * 0.5);
     picked.img.style.filter = `brightness(${1 + level * 0.5}) saturate(${1 + level * 0.25})`;   // glows hotter as it fills
     scene.classList.toggle("tremble", !reduceMotion && level >= 0.6);
@@ -1061,73 +1219,124 @@ const CONFIG = {
     if (level >= 1) burst();
   }
 
-  /* ----- full: the orb shatters and the shield appears ----- */
+  /* ----- full: the orb cracks, bursts apart in a blast of light, and the shield appears ----- */
+  // The crack pattern: spokes from a point near the middle, bending at an inner ring. The shards are cut
+  // along exactly these lines, so the orb visibly breaks where it cracked.
+  function crackPattern() {
+    const N = 11;
+    const cuts = Array.from({ length: N }, (_, i) => (i + rand(-0.3, 0.3)) / N * Math.PI * 2);
+    return {
+      N, cuts, cx: 50 + rand(-4, 4), cy: 50 + rand(-4, 4),
+      inner: cuts.map(() => rand(20, 30)),     // where each spoke bends
+      mid: cuts.map(() => rand(0.9, 1.1)),     // wobble of the inner ring between two spokes
+    };
+  }
+  const crackPt = (G, a, d) => [G.cx + Math.cos(a) * d, G.cy + Math.sin(a) * d];
+  const crackMid = (G, i) => {
+    const j = (i + 1) % G.N, a2 = j ? G.cuts[j] : G.cuts[0] + Math.PI * 2;
+    return crackPt(G, (G.cuts[i] + a2) / 2, (G.inner[i] + G.inner[j]) / 2 * G.mid[i]);
+  };
+
+  // glowing cracks drawn across the orb (inside its float, so they bob and tremble with it)
+  function drawCracks(o, G) {
+    const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 100 100");
+    svg.setAttribute("class", "cracks");
+    const line = (pts, delay, thin) => {
+      const p = document.createElementNS(NS, "path");
+      p.setAttribute("d", "M" + pts.map(q => q[0].toFixed(2) + " " + q[1].toFixed(2)).join(" L"));
+      p.setAttribute("pathLength", "1");
+      if (thin) p.setAttribute("class", "thin");
+      p.style.setProperty("--cd", delay + "ms");
+      svg.appendChild(p);
+    };
+    G.cuts.forEach((a, i) => {
+      const j = (i + 1) % G.N, bend = crackPt(G, a, G.inner[i]);
+      line([[G.cx, G.cy], bend, crackPt(G, a, 47)], 40 + i * 28);                      // spoke
+      line([bend, crackMid(G, i), crackPt(G, G.cuts[j], G.inner[j])], 230 + i * 18);    // inner ring
+      const t = rand(0.45, 0.8), r = G.inner[i] + (47 - G.inner[i]) * t, side = Math.random() < 0.5 ? -1 : 1;
+      line([crackPt(G, a, r), crackPt(G, a + side * rand(0.12, 0.22), r + rand(5, 9))], 330 + i * 12, true);   // a hairline branch
+    });
+    o.img.parentNode.appendChild(svg);
+    return svg;
+  }
+
   function burst() {
     phase = "burst";
     clearInterval(shakeTimer);
     caption.classList.remove("on");
-    gauge.classList.add("full");
+    Gauge.full();
     Sound.charge();
     Haptic.buzz([15, 30, 15, 30, 15, 30, 15]);
-    const o = picked, wind = reduceMotion ? 150 : 480;
+    const o = picked, G = crackPattern(), wind = reduceMotion ? 150 : 640;
+    const cracks = reduceMotion ? null : drawCracks(o, G);
     if (!reduceMotion) {
       const f = (x, y, r) => ({ transform: `translate(${x}%, ${y}%) rotate(${r}deg)` });
       o.btn.animate([f(0, 0, 0), f(-2, 1.5, -3), f(2, -1.2, 3), f(-2.4, -1, -2), f(2.2, 1.4, 3), f(-1.6, 1, -2), f(0, 0, 0)],
-        { duration: 160, iterations: 3 });
+        { duration: 150, iterations: 4 });
+      [140, 250, 330, 420, 500, 560].forEach(ms => later(() => Sound.crack(), ms));   // it crackles as it splits
     }
-    o.img.animate([{ filter: o.img.style.filter || "none" }, { filter: "brightness(2.4) saturate(1.3)" }], { duration: wind, fill: "forwards" });
+    o.img.animate([{ filter: o.img.style.filter || "none" }, { filter: "brightness(2) saturate(1.3)" }], { duration: wind, fill: "forwards" });
     later(() => {
       const c = pickedCenter();
-      shatter(o);
+      shatter(o, G);
       o.slot.classList.add("gone");
+      if (cracks) cracks.remove();
       o.img.getAnimations().forEach(a => a.cancel());
       o.img.style.filter = "";
       scene.classList.remove("tremble");
-      gauge.classList.remove("on");
-      doFlash(c);
+      Gauge.hide();
+      beams(c, 18, 1);
+      doFlash(c, 0.45, "pop");                    // short and tight, so the shards stay visible
+      scene.classList.add("blast");               // the rays behind flare up for a moment
+      later(() => scene.classList.remove("blast"), 650);
       ring(c.x, c.y, c.size / 12);
       later(() => ring(c.x, c.y, c.size / 7), 120);
       later(() => ring(c.x, c.y, c.size / 4.5), 260);
-      sparkle(c.x, c.y, 40, 4.2);
+      sparkle(c.x, c.y, 44, 4.6);
       Embers.kick(1);
       Galaxy.burst();
       Galaxy.mode(true);
       Sound.shatter();
       Haptic.buzz([90, 40, 180]);
-      later(revealShield, 260);
+      later(revealShield, reduceMotion ? 200 : 720);   // let the shards fly clear first
     }, wind);
   }
 
-  // glass shards: copies of the orb, each clipped to a piece of a cracked circle, flying apart
-  function shatter(o) {
+  // glass shards: copies of the orb, each clipped to one piece of the crack pattern, glowing at the edges,
+  // tumbling outward and dropping
+  function shatter(o, G) {
     if (reduceMotion) return;
     const s = stage.getBoundingClientRect(), r = o.img.getBoundingClientRect();
     const x = r.left - s.left, y = r.top - s.top, w = r.width;
     const src = o.img.currentSrc || o.img.src;
-    const N = 11, cx = 50 + rand(-4, 4), cy = 50 + rand(-4, 4);
-    const cuts = Array.from({ length: N }, (_, i) => (i + rand(-0.3, 0.3)) / N * Math.PI * 2);
-    const inner = cuts.map(() => rand(20, 30));             // where each crack line bends
-    const pt = (a, d) => `${(cx + Math.cos(a) * d).toFixed(2)}% ${(cy + Math.sin(a) * d).toFixed(2)}%`;
+    const pt = (a, d) => crackPt(G, a, d).map(v => v.toFixed(2) + "%").join(" ");
     const fly = (poly, mid, near) => {
+      const wrap = document.createElement("div");   // the glow sits on a wrapper, so it outlines the clipped piece
+      wrap.className = "shard";
+      Object.assign(wrap.style, { width: w + "px", height: w + "px" });
       const el = document.createElement("img");
-      el.className = "shard"; el.src = src; el.alt = "";
-      Object.assign(el.style, { width: w + "px", height: w + "px", clipPath: `polygon(${poly})` });
+      el.src = src; el.alt = "";
+      el.style.clipPath = `polygon(${poly})`;
       el.style.webkitClipPath = el.style.clipPath;
-      fx.appendChild(el);
-      const d = w * (near ? rand(0.2, 0.45) : rand(0.55, 1.05)), rot = rand(-150, 150);
-      const dx = Math.cos(mid) * d, dy = Math.sin(mid) * d, fall = w * rand(0.15, 0.35);
-      const at = (k, sc) => `translate(${x + dx * k}px, ${y + dy * k + (k > 0.6 ? fall * (k - 0.6) / 0.4 : 0)}px) rotate(${rot * k}deg) scale(${sc})`;
-      el.animate([
+      wrap.appendChild(el);
+      fx.appendChild(wrap);
+      const d = w * (near ? rand(0.35, 0.7) : rand(0.85, 1.5)), rot = rand(-160, 160);
+      const rx = rand(-75, 75), ry = rand(-75, 75);
+      const dx = Math.cos(mid) * d, dy = Math.sin(mid) * d, fall = w * rand(0.25, 0.5);
+      const at = (k, sc) => `translate(${x + dx * k}px, ${y + dy * k + fall * k * k}px) rotate(${rot * k}deg) rotateX(${rx * k}deg) rotateY(${ry * k}deg) scale(${sc})`;
+      wrap.animate([
         { transform: at(0, 1), opacity: 1 },
-        { transform: at(0.6, 0.92), opacity: 1, offset: 0.45 },
-        { transform: at(1, 0.6), opacity: 0 },
-      ], { duration: rand(750, 1050), easing: "cubic-bezier(.12,.75,.3,1)", fill: "forwards" }).onfinish = () => el.remove();
+        { transform: at(0.1, 1.05), opacity: 1, offset: 0.06 },   // the kick
+        { transform: at(0.65, 0.95), opacity: 1, offset: 0.55 },
+        { transform: at(1, 0.8), opacity: 0 },
+      ], { duration: rand(1100, 1500), easing: "cubic-bezier(.1,.7,.3,1)", fill: "forwards" }).onfinish = () => wrap.remove();
     };
-    for (let i = 0; i < N; i++) {
-      const j = (i + 1) % N, a1 = cuts[i], a2 = j ? cuts[j] : cuts[0] + Math.PI * 2, am = (a1 + a2) / 2;
-      const midIn = pt(am, (inner[i] + inner[j]) / 2 * rand(0.9, 1.1));
-      fly(`${cx}% ${cy}%, ${pt(a1, inner[i])}, ${midIn}, ${pt(a2, inner[j])}`, am, true);
-      fly(`${pt(a1, inner[i])}, ${pt(a1, 74)}, ${pt(am, 76)}, ${pt(a2, 74)}, ${pt(a2, inner[j])}, ${midIn}`, am, false);
+    for (let i = 0; i < G.N; i++) {
+      const j = (i + 1) % G.N, a1 = G.cuts[i], a2 = j ? G.cuts[j] : G.cuts[0] + Math.PI * 2, am = (a1 + a2) / 2;
+      const midIn = crackMid(G, i).map(v => v.toFixed(2) + "%").join(" ");
+      fly(`${G.cx}% ${G.cy}%, ${pt(a1, G.inner[i])}, ${midIn}, ${pt(a2, G.inner[j])}`, am, true);
+      fly(`${pt(a1, G.inner[i])}, ${pt(a1, 74)}, ${pt(am, 76)}, ${pt(a2, 74)}, ${pt(a2, G.inner[j])}, ${midIn}`, am, false);
     }
   }
 
@@ -1143,6 +1352,7 @@ const CONFIG = {
     ], { duration: reduceMotion ? 300 : 700, easing: "cubic-bezier(.2,.8,.3,1)" });
     fin.img.animate([{ filter: "brightness(2.2)" }, { filter: "brightness(1)" }], { duration: 900, easing: "ease-out" });
     sparkle(c.x, c.y, 18, 2.4);
+    beams(c, 10, 0.55);
     Sound.arrive();
     later(revealHeadline, 650);
   }
@@ -1171,10 +1381,10 @@ const CONFIG = {
     clearInterval(shakeTimer); clearTimeout(resetTimer);
     const o = picked;
     level = 0;
-    setGauge(0);
-    gauge.classList.remove("on", "full");
+    Gauge.reset();
     caption.classList.remove("on");
-    scene.classList.remove("picked", "tremble", "await-tap");
+    scene.classList.remove("picked", "tremble", "await-tap", "blast");
+    o.slot.querySelectorAll(".cracks").forEach(n => n.remove());
     headline.classList.remove("show", "glint");
     fin.slot.classList.remove("show");
     o.img.getAnimations().forEach(a => a.cancel());
