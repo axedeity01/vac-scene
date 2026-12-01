@@ -85,7 +85,7 @@
   }
   @keyframes shine{0%{background-position:100% 0} 30%,100%{background-position:0 0}}
 
-  /* light rays behind the big shield */
+  /* light rays behind the picked orb */
   .rays{
     position:absolute; pointer-events:none; border-radius:50%;
     opacity:0; transform:scale(.55);
@@ -99,12 +99,22 @@
     background:repeating-conic-gradient(rgba(255,80,120,0) 0deg 6deg, rgba(255,150,180,.55) 9deg, rgba(255,80,120,0) 12deg 20deg);
     animation:spin 36s linear infinite;
   }
-  .scene.protected .rays{opacity:.7; transform:scale(1)}
+  .scene.picked .rays{opacity:.7; transform:scale(1)}
   @keyframes spin{to{transform:rotate(360deg)}}
 
-  /* ---------- orbs ---------- */
-  .slot{position:absolute; pointer-events:none}
-  .slot.gone{visibility:hidden}
+  /* ---------- orbs: slot (place / move / vanish) > button (press / shake) > float (bob) > img ---------- */
+  .slot{
+    position:absolute; pointer-events:none; transform-origin:50% 50%;
+    /* coming back: pop in */
+    transition:opacity .35s ease var(--vd, 0s), transform .55s cubic-bezier(.3,1.5,.5,1) var(--vd, 0s), visibility 0s linear var(--vd, 0s);
+  }
+  .slot.vanish{
+    opacity:0; transform:scale(.2); visibility:hidden;
+    /* leaving: a tiny wind-up, then shrink away */
+    transition:opacity .35s ease calc(var(--vd, 0s) + .1s), transform .45s cubic-bezier(.5,-0.6,.7,.4) var(--vd, 0s), visibility 0s linear calc(var(--vd, 0s) + .45s);
+  }
+  .slot.vanish .orb{pointer-events:none}
+  .slot.chosen{z-index:2}
   .orb{
     position:absolute; inset:0; border:0; padding:0; margin:0;
     background:none; border-radius:50%; cursor:pointer; pointer-events:auto;
@@ -128,28 +138,20 @@
   }
   @keyframes glow{0%,100%{opacity:.55} 50%{opacity:1}}
 
-  /* the shield always sits at its big (artboard 2) size and is shrunk with a transform while small */
-  .slot.shield{
-    transform-origin:50% 50%; will-change:transform;
-    transition:transform 1s cubic-bezier(.3,1.5,.5,1);
-  }
-  .slot.shield.small{
-    transform:translate(var(--sx), var(--sy)) scale(var(--sk));
-    transition:transform .6s cubic-bezier(.55,0,.35,1);
-  }
+  /* "tap one" invitation: a ring pulses around each orb in turn, so no option is favoured */
   .hint{
-    position:absolute; inset:2%; border-radius:50%; pointer-events:none; opacity:0;
+    position:absolute; inset:3%; border-radius:50%; pointer-events:none; opacity:0;
     border:3px solid rgba(255,190,205,.9);
-    box-shadow:0 0 22px rgba(255,70,120,.75), inset 0 0 22px rgba(255,70,120,.5);
+    box-shadow:0 0 18px rgba(255,70,120,.75), inset 0 0 18px rgba(255,70,120,.5);
   }
-  .slot.shield.small .hint{border-width:6px}
-  .scene.idle .hint{animation:hint 2.2s ease-out infinite}
+  .scene.idle .hint{animation:hint var(--cycle, 2.5s) ease-out calc(var(--i, 0) * var(--step, .5s)) infinite}
   @keyframes hint{
-    0%{transform:scale(.97); opacity:.95}
-    80%,100%{transform:scale(1.24); opacity:0}
+    0%{transform:scale(.97); opacity:0}
+    6%{opacity:.95}
+    40%,100%{transform:scale(1.24); opacity:0}
   }
 
-  /* ---------- flying things ---------- */
+  /* ---------- effects ---------- */
   .embers{position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:5}
   .flash{
     position:absolute; inset:0; pointer-events:none; z-index:7; opacity:0;
@@ -160,17 +162,6 @@
   .flash.on{animation:flash .8s ease-out}
   @keyframes flash{0%{opacity:0} 12%{opacity:1} 100%{opacity:0}}
   .fx{position:absolute; inset:0; pointer-events:none; z-index:8; overflow:visible}
-  .flyer{
-    position:absolute; left:0; top:0; will-change:transform, opacity;
-    filter:drop-shadow(0 0 14px rgba(255,60,110,.85));
-  }
-  .trail{
-    position:absolute; left:0; top:0; width:14px; height:14px; margin:-7px 0 0 -7px;
-    border-radius:50%; background:radial-gradient(circle, #fff 0%, #ffb3c7 40%, rgba(255,60,110,0) 70%);
-    transform:var(--p);
-    animation:trail .55s ease-out forwards;
-  }
-  @keyframes trail{to{transform:var(--p) scale(.1); opacity:0}}
   .spark{
     position:absolute; left:0; top:0; width:8px; height:8px; margin:-4px 0 0 -4px;
     border-radius:50%; background:var(--c, #ff6b8b);
@@ -231,7 +222,7 @@
     <img class="bg" id="bg" alt="Vac-Scene: The Power of Adjuvanted">
     <span class="shine" id="shine" aria-hidden="true"></span>
     <div class="rays" id="rays" aria-hidden="true"><i></i></div>
-    <div id="orbs"></div>
+    <div id="orbs" role="group" aria-label="เลือก 1 ข้อ"></div>
   </div>
   <canvas class="embers" id="embers" aria-hidden="true"></canvas>
   <div class="flash" id="flash" aria-hidden="true"></div>
@@ -251,31 +242,27 @@
    ตำแหน่งทั้งหมดใช้หน่วย pt ตามอาร์ตบอร์ดใน Illustrator (กว้าง 1440 x สูง 2160)
    ดูค่าได้จากหน้าต่าง Transform ใน Illustrator โดยตั้งจุดอ้างอิงเป็นมุมซ้ายบน: X, Y = มุมซ้ายบนของรูป
 
-   วิธีเล่น:
-     - แตะโล่ตรงกลาง    = ลูกแก้วโรคทั้ง 4 ลูกถูกดูดเข้าโล่ แล้วโล่ขยายใหญ่ (อาร์ตบอร์ด 2)
-     - แตะลูกแก้วทีละลูก = ส่งเข้าโล่ทีละลูก ครบ 4 ลูกแล้วโล่จะขยายเอง
-     - แตะโล่ใหญ่        = เริ่มใหม่ (ลูกแก้วเด้งกลับที่เดิม)
-     - คีย์บอร์ด: Space/Enter = แตะโล่ · R = เริ่มใหม่ · M = เสียง · F = เต็มจอ
+   วิธีเล่น (ล้อกับวิดีโอโหวตบนเวที):
+     - แตะลูกแก้ว 1 ลูก = ลูกอื่นหายไป ลูกที่เลือกลอยมาตรงกลางเป็นภาพใหญ่ (ตำแหน่งตามอาร์ตบอร์ด 2) แล้วสั่นว่า "เลือกอันนี้"
+     - เลือกได้ครั้งเดียว · แตะภาพใหญ่ = สั่นอีกรอบ · โหลดหน้าใหม่ = เลือกใหม่ได้
+     - คีย์บอร์ด (ไว้ทดสอบ): 1-5 = เลือก · Space = สั่น · R = กลับไปหน้าเลือก · M = เสียง · F = เต็มจอ
    ===================================================================== */
 const CONFIG = {
   background: "img/bg.jpg",            // ภาพพื้นหลัง (อาร์ตบอร์ด 1 ที่เอาลูกแก้วออกแล้ว)
   artboard: { w: 1440, h: 2160 },      // ขนาดอาร์ตบอร์ด
 
-  // ลูกแก้วโรค (เรียงตามลำดับที่จะบินเข้าโล่เมื่อแตะโล่)
-  risks: [
+  // ตัวเลือก (ลูกแก้ว) ทั้งหมด
+  options: [
     { id: "heart",    label: "โรคหัวใจ",   image: "img/orb-heart.webp",    x: 216, y: 1012, size: 411 },
     { id: "lungs",    label: "โรคปอด",     image: "img/orb-lungs.webp",    x: 814, y: 1012, size: 411 },
-    { id: "diabetes", label: "โรคเบาหวาน", image: "img/orb-diabetes.webp", x: 957, y: 1573, size: 411 },
+    { id: "shield",   label: "โล่ป้องกัน", image: "img/orb-shield.webp",   x: 521, y: 1367, size: 398 },
     { id: "kidney",   label: "โรคไต",      image: "img/orb-kidney.webp",   x: 72,  y: 1573, size: 411 },
+    { id: "diabetes", label: "โรคเบาหวาน", image: "img/orb-diabetes.webp", x: 957, y: 1573, size: 411 },
   ],
+  picked: { x: 278, y: 1069, size: 884 },   // ตำแหน่งและขนาดของภาพใหญ่หลังเลือก (อาร์ตบอร์ด 2)
 
-  // โล่: เล็ก = อาร์ตบอร์ด 1, ใหญ่ = อาร์ตบอร์ด 2
-  shield: {
-    label: "โล่ป้องกัน",
-    image: "img/orb-shield.webp",
-    small: { x: 521, y: 1367, size: 398 },
-    big:   { x: 278, y: 1069, size: 884 },
-  },
+  shakeEvery: 5,        // ภาพที่เลือกสั่นเบาๆ ซ้ำทุกกี่วินาที (ไม่มีเสียง/ไม่สั่นเครื่อง) · 0 = ไม่สั่นซ้ำ
+  autoReset: 0,         // กลับไปหน้าเลือกเองหลังกี่วินาที · 0 = ไม่กลับ (เลือกได้ครั้งเดียว)
 
   // แสงวิ่งผ่านโลโก้ VAC-SCENE (ใส่ mask: "" เพื่อปิด) · ใช้ได้เมื่อเปิดผ่านเว็บ (http/https)
   titleShine: { mask: "img/title.webp", x: 20, y: 358, w: 1390, h: 521 },
@@ -284,17 +271,14 @@ const CONFIG = {
   surround: [[0, "#200001"], [0.3, "#1f0002"], [0.45, "#4a0a2a"], [0.6, "#1e0018"], [0.72, "#3a0630"], [0.86, "#2a0228"], [1, "#180127"]],
   align: { x: 0.5, y: 0.5 },   // ถ้าภาพไม่เต็มจอด้านไหน ให้ชิด: 0 = ซ้าย/บน, 0.5 = กลาง, 1 = ขวา/ล่าง
 
-  flyGap: 170,          // ระยะห่างระหว่างลูกแก้วแต่ละลูกตอนบินเข้าโล่ (ms)
-  autoReset: 0,         // เริ่มใหม่เองหลังโล่ขยาย (วินาที) · 0 = ไม่เริ่มใหม่เอง ต้องแตะโล่ใหญ่
-
   sound: true,          // เปิดเสียงเป็นค่าเริ่มต้น
   volume: 0.9,          // ความดัง 0-1
   // ใช้ไฟล์เสียงของตัวเองได้ เช่น "sound/pop.mp3" (เว้นว่าง = ใช้เสียงที่สร้างในโปรแกรม)
-  soundFiles: { press: "", whoosh: "", pop: "", charge: "", power: "", reset: "" },
+  soundFiles: { press: "", pop: "", whoosh: "", arrive: "", shake: "", reset: "" },
 
-  vibrate: true,        // สั่นบนมือถือ
+  vibrate: true,        // สั่นเครื่องบนมือถือ
   embers: true,         // ประกายไฟลอยขึ้นทั้งจอ
-  hintPulse: true,      // วงแสงกะพริบชวนแตะรอบโล่
+  hintPulse: true,      // วงแสงกะพริบไล่ทีละลูก ชวนให้แตะ
   autoFullscreen: true, // Android: แตะครั้งแรกแล้วเข้าโหมดเต็มจอ (iPhone ทำไม่ได้ ต้องใช้ "เพิ่มไปยังหน้าจอโฮม")
 };
 </script>
@@ -307,7 +291,6 @@ const CONFIG = {
   const $ = (id) => document.getElementById(id);
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const rand = (a, b) => a + Math.random() * (b - a);
-  const sign = () => (Math.random() < 0.5 ? -1 : 1);
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const store = {
     get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
@@ -353,43 +336,35 @@ const CONFIG = {
     el.style.height = (h / AH * 100) + "%";
   }
 
-  // slot (position / grow) > button (press) > float (idle bob) > img (bounce)
-  function makeOrb(kind, label, src) {
+  const STEP = 0.5;   // seconds between each orb's invitation pulse
+  scene.style.setProperty("--step", STEP + "s");
+  scene.style.setProperty("--cycle", STEP * CONFIG.options.length + "s");
+
+  const options = CONFIG.options.map((o, i) => {
     const slot = document.createElement("div");
-    slot.className = "slot " + kind;
+    slot.className = "slot";
     const btn = document.createElement("button");
     btn.type = "button"; btn.className = "orb";
-    btn.setAttribute("aria-label", label);
+    btn.setAttribute("aria-label", o.label);
+    btn.setAttribute("aria-pressed", "false");
     const fl = document.createElement("span");
     fl.className = "float";
     fl.style.setProperty("--d", rand(-4, 0).toFixed(2) + "s");
     fl.style.setProperty("--dur", rand(3.4, 4.6).toFixed(2) + "s");
     const img = document.createElement("img");
-    img.src = versioned(src); img.alt = ""; img.draggable = false; img.decoding = "async";
-    fl.appendChild(img); btn.appendChild(fl); slot.appendChild(btn);
+    img.src = versioned(o.image); img.alt = ""; img.draggable = false; img.decoding = "async";
+    const hint = document.createElement("span");
+    hint.className = "hint"; hint.setAttribute("aria-hidden", "true");
+    hint.style.setProperty("--i", i);
+    fl.appendChild(img); btn.appendChild(fl); slot.append(btn, hint);
     orbsBox.appendChild(slot);
-    return { slot, btn, img };
-  }
-
-  const risks = CONFIG.risks.map((r, i) => {
-    const o = makeOrb("risk", r.label, r.image);
-    place(o.slot, r.x, r.y, r.size, r.size);
-    return { ...r, ...o, i, state: "home" };   // home → flying → in
+    place(slot, o.x, o.y, o.size, o.size);
+    return { ...o, i, slot, btn, img };
   });
 
-  const SH = CONFIG.shield, BIG = SH.big, SMALL = SH.small;
-  const shield = makeOrb("shield", SH.label, SH.image);
-  place(shield.slot, BIG.x, BIG.y, BIG.size, BIG.size);
-  shield.slot.style.setProperty("--sk", SMALL.size / BIG.size);
-  shield.slot.style.setProperty("--sx", ((SMALL.x + SMALL.size / 2) - (BIG.x + BIG.size / 2)) / BIG.size * 100 + "%");
-  shield.slot.style.setProperty("--sy", ((SMALL.y + SMALL.size / 2) - (BIG.y + BIG.size / 2)) / BIG.size * 100 + "%");
-  shield.slot.classList.add("small");
-  const hint = document.createElement("span");
-  hint.className = "hint"; hint.setAttribute("aria-hidden", "true");
-  shield.slot.appendChild(hint);
-
-  const raySize = BIG.size * 1.9;
-  place(rays, BIG.x + BIG.size / 2 - raySize / 2, BIG.y + BIG.size / 2 - raySize / 2, raySize, raySize);
+  const P = CONFIG.picked;
+  const raySize = P.size * 1.9;
+  place(rays, P.x + P.size / 2 - raySize / 2, P.y + P.size / 2 - raySize / 2, raySize, raySize);
 
   const T = CONFIG.titleShine;
   if (T && T.mask && !reduceMotion) {
@@ -573,7 +548,7 @@ const CONFIG = {
       return true;
     }
     const can = (k) => on && !playFile(k) && ensure();
-    const NOTES = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
+    const NOTES = [783.99, 659.25, 587.33, 523.25];   // falling: the others drop out
 
     return {
       get on() { return on; },
@@ -589,34 +564,33 @@ const CONFIG = {
         tone({ f: 1700, f2: 500, type: "square", dur: 0.05, gain: 0.1 });
         tone({ f: 420, f2: 680, type: "sine", dur: 0.12, gain: 0.35, at: 0.01 });
       },
-      whoosh() {
-        if (!can("whoosh")) return;
-        noise({ dur: 0.42, from: 2800, to: 320, gain: 0.2 });   // falling sweep = pulled inward
-      },
-      pop(i) {
+      pop(i) {   // an orb that wasn't picked vanishes
         if (!can("pop")) return;
         const f = NOTES[i % NOTES.length];
-        tone({ f: f * 0.55, f2: f * 1.25, type: "sine", dur: 0.09, gain: 0.45 });
-        tone({ f: f * 2, type: "triangle", dur: 0.18, gain: 0.12, at: 0.03 });
+        tone({ f: f * 1.3, f2: f * 0.6, type: "sine", dur: 0.12, gain: 0.3 });
       },
-      charge() {
-        if (!can("charge")) return;
-        noise({ dur: 0.48, from: 300, to: 3600, gain: 0.16 });
-        tone({ f: 220, f2: 880, type: "sawtooth", dur: 0.46, gain: 0.06, attack: 0.05 });
-        tone({ f: 330, f2: 1320, type: "sine", dur: 0.46, gain: 0.14, attack: 0.05 });
+      whoosh() {   // the picked orb rushes to the middle
+        if (!can("whoosh")) return;
+        noise({ dur: 0.6, from: 350, to: 3200, gain: 0.18 });
+        tone({ f: 260, f2: 1040, type: "sine", dur: 0.6, gain: 0.12, attack: 0.08 });
       },
-      power() {
-        if (!can("power")) return;
-        tone({ f: 120, f2: 38, type: "sine", dur: 0.8, gain: 0.75 });          // impact
-        noise({ dur: 0.6, from: 2200, to: 180, gain: 0.24 });
+      arrive() {
+        if (!can("arrive")) return;
+        tone({ f: 120, f2: 40, type: "sine", dur: 0.7, gain: 0.7 });          // impact
+        noise({ dur: 0.5, from: 2200, to: 200, gain: 0.2 });
         [523.25, 659.25, 783.99, 1046.5].forEach((f, i) =>
-          tone({ f, type: "triangle", dur: 1.0, gain: 0.22, at: 0.05 + i * 0.07, attack: 0.01 }));
-        [2093, 2637, 3136, 4186].forEach((f, i) =>
-          tone({ f, type: "sine", dur: 0.55, gain: 0.05, at: 0.4 + i * 0.09, attack: 0.01 }));   // shimmer
+          tone({ f, type: "triangle", dur: 0.9, gain: 0.2, at: 0.04 + i * 0.06, attack: 0.01 }));
+      },
+      shake() {    // "this one!": a quick rattle, then a bright ding
+        if (!can("shake")) return;
+        for (let i = 0; i < 6; i++)
+          tone({ f: i % 2 ? 1250 : 980, type: "triangle", dur: 0.05, gain: 0.16, at: i * 0.075 });
+        tone({ f: 1318.51, type: "sine", dur: 0.3, gain: 0.22, at: 0.46 });
+        tone({ f: 1975.53, type: "sine", dur: 0.5, gain: 0.16, at: 0.54 });
       },
       reset() {
         if (!can("reset")) return;
-        noise({ dur: 0.45, from: 500, to: 2800, gain: 0.14 });
+        noise({ dur: 0.45, from: 2800, to: 500, gain: 0.14 });
         tone({ f: 980, f2: 330, type: "sine", dur: 0.4, gain: 0.18 });
       },
     };
@@ -639,8 +613,12 @@ const CONFIG = {
     return {
       buzz(pattern) {
         if (!CONFIG.vibrate) return;
-        if (canVibrate) { try { navigator.vibrate(pattern); } catch {} }
-        else if (iosLabel) { iosLabel.click(); }
+        if (canVibrate) { try { navigator.vibrate(pattern); } catch {} return; }
+        if (!iosLabel) return;
+        if (!Array.isArray(pattern)) { iosLabel.click(); return; }
+        // a pattern becomes one tick per "on" segment
+        let t = 0;
+        pattern.forEach((d, i) => { if (i % 2 === 0) setTimeout(() => iosLabel.click(), t); t += d; });
       },
     };
   })();
@@ -650,12 +628,11 @@ const CONFIG = {
     const s = stage.getBoundingClientRect(), r = el.getBoundingClientRect();
     return { x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height / 2, size: r.width };
   }
-  // where the shield ends up once it has finished growing
-  function bigShieldCenter() {
+  function pickedCenter() {
     return {
-      x: box.left + (BIG.x + BIG.size / 2) / AW * box.width,
-      y: box.top + (BIG.y + BIG.size / 2) / AH * box.height,
-      size: BIG.size / AW * box.width,
+      x: box.left + (P.x + P.size / 2) / AW * box.width,
+      y: box.top + (P.y + P.size / 2) / AH * box.height,
+      size: P.size / AW * box.width,
     };
   }
   const unit = () => box.width / 400;   // effects scale with the picture
@@ -690,210 +667,142 @@ const CONFIG = {
     flash.classList.remove("on"); void flash.offsetWidth; flash.classList.add("on");
   }
   function bounce(el, s = 1) {
-    if (reduceMotion) return;
     const a = 0.12 * s;
     el.animate([
-      { transform: "scale(1)" },
-      { transform: `scale(${1 + a})` },
-      { transform: `scale(${1 - a * 0.3})` },
-      { transform: "scale(1)" },
-    ], { duration: 320, easing: "ease-out" });
-  }
-  function popIn(el) {
-    el.animate([
-      { transform: "scale(.7)" },
-      { transform: "scale(1.12)", offset: 0.55 },
-      { transform: "scale(1)" },
-    ], { duration: 380, easing: "cubic-bezier(.3,.7,.4,1.3)" });
+      { transform: "scale(1)" }, { transform: `scale(${1 + a})` }, { transform: `scale(${1 - a * 0.3})` }, { transform: "scale(1)" },
+    ], { duration: 340, easing: "ease-out" });
   }
   function press(btn) {
     if (reduceMotion) return;
     btn.animate([
-      { transform: "scale(1)" }, { transform: "scale(.93)" }, { transform: "scale(1.05)" }, { transform: "scale(1)" },
-    ], { duration: 380, easing: "ease-out" });
+      { transform: "scale(1)" }, { transform: "scale(.92)" }, { transform: "scale(1.04)" }, { transform: "scale(1)" },
+    ], { duration: 320, easing: "ease-out" });
   }
   function tapRing(e, btn) {
-    const c = centerOf(btn);
-    const x = e && e.clientX ? e.clientX - stage.getBoundingClientRect().left : c.x;
-    const y = e && e.clientY ? e.clientY - stage.getBoundingClientRect().top : c.y;
+    const c = centerOf(btn), s = stage.getBoundingClientRect();
+    const x = e && e.clientX ? e.clientX - s.left : c.x;
+    const y = e && e.clientY ? e.clientY - s.top : c.y;
     ring(x, y, 4 * unit());
   }
 
-  /* ---------------- flight ---------------- */
-  const easeInBack = (t) => { const c1 = 1.3, c3 = c1 + 1; return c3 * t * t * t - c1 * t * t; };     // pulls back, then rushes in
-  const easeOutBack = (t) => { const c1 = 1.5, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); }; // overshoots, settles
-
-  function flyer(src, size) {
-    const img = document.createElement("img");
-    img.className = "flyer"; img.alt = ""; img.src = versioned(src);
-    img.style.width = img.style.height = size + "px";
-    fx.appendChild(img);
-    return img;
-  }
-  // move el from p0 to p2 along a curve that bends sideways by `curve` (fraction of the distance)
-  function fly(el, p0, p2, { dur, curve, ease, rot = [0, 0], scale, opacity, trail, onEnd }) {
-    if (reduceMotion) { dur *= 0.6; rot = [0, 0]; trail = false; }
-    const d = Math.hypot(p2.x - p0.x, p2.y - p0.y) || 1;
-    const nx = -(p2.y - p0.y) / d, ny = (p2.x - p0.x) / d;
-    const ctrl = { x: (p0.x + p2.x) / 2 + nx * d * curve, y: (p0.y + p2.y) / 2 + ny * d * curve };
-    const t0 = performance.now();
-    let frame = 0;
-    (function step() {
-      const t = clamp((performance.now() - t0) / dur, 0, 1), e = ease(t), u = 1 - e;
-      const x = u * u * p0.x + 2 * u * e * ctrl.x + e * e * p2.x;
-      const y = u * u * p0.y + 2 * u * e * ctrl.y + e * e * p2.y;
-      const r = rot[0] + (rot[1] - rot[0]) * clamp(e, 0, 1);
-      el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${r}deg) scale(${Math.max(0, scale(t))})`;
-      el.style.opacity = String(clamp(opacity(t), 0, 1));
-      if (trail && ++frame % 2 === 0 && t > 0.12 && t < 0.9) spawn("trail", x, y);
-      if (t < 1) requestAnimationFrame(step);
-      else onEnd && onEnd();
-    })();
+  // Move a slot to rect `to` (artboard units). It is laid out at the new size right away and
+  // animated from where it was, so it stays sharp once it lands.
+  function moveSlot(o, to, dur, easing) {
+    const first = o.slot.getBoundingClientRect();
+    place(o.slot, to.x, to.y, to.size, to.size);
+    const last = o.slot.getBoundingClientRect();
+    const k = first.width / last.width;
+    const dx = (first.left + first.width / 2) - (last.left + last.width / 2);
+    const dy = (first.top + first.height / 2) - (last.top + last.height / 2);
+    return o.slot.animate([
+      { transform: `translate(${dx}px, ${dy}px) scale(${k})` },
+      { transform: "translate(0, 0) scale(1)" },
+    ], { duration: dur, easing });
   }
 
-  /* ---------------- the story ---------------- */
-  // risks → charging → protected → resetting → risks
-  let phase = "risks";
-  let resetTimer = 0, hintTimer = 0;
+  /* ---------------- the vote ---------------- */
+  // choose → picking → picked (→ resetting → choose, only via R / autoReset)
+  let phase = "choose", picked = null;
+  let shakeTimer = 0, resetTimer = 0, lastShake = 0;
 
   function refreshHint() {
-    const flying = risks.some(r => r.state === "flying");
-    const idle = (phase === "risks" && !flying) || phase === "protected";
-    scene.classList.toggle("idle", CONFIG.hintPulse && idle);
-    shield.btn.setAttribute("aria-label", phase === "protected" ? "แตะเพื่อเริ่มใหม่" : SH.label + ": แตะเพื่อปกป้อง");
+    scene.classList.toggle("idle", CONFIG.hintPulse && phase === "choose");
   }
 
-  // one risk orb is pulled into the shield
-  function absorb(r, delay = 0) {
-    if (phase !== "risks" || r.state !== "home") return;
-    r.state = "flying";
+  function pick(o, e) {
+    if (phase !== "choose") return;
+    phase = "picking";
+    picked = o;
     refreshHint();
-    setTimeout(() => {
-      const from = centerOf(r.img), to = centerOf(shield.img);
-      r.slot.classList.add("gone");
-      const el = flyer(r.image, from.size);
-      el.style.transform = `translate(${from.x}px, ${from.y}px) translate(-50%, -50%)`;
-      Sound.whoosh();
-      Embers.kick(0.35);
-      fly(el, from, to, {
-        dur: rand(700, 800), curve: rand(0.18, 0.32) * sign(), ease: easeInBack,
-        rot: [0, rand(120, 240) * sign()], trail: true,
-        scale: (t) => (t < 0.18 ? 1 + 0.14 * (t / 0.18) : 1.14 - 0.98 * Math.pow((t - 0.18) / 0.82, 1.6)),
-        opacity: (t) => (t > 0.82 ? (1 - t) / 0.18 : 1),
-        onEnd: () => { el.remove(); land(r); },
+    Sound.press(); Haptic.buzz(15); press(o.btn); tapRing(e, o.btn);
+    o.btn.setAttribute("aria-pressed", "true");
+    o.slot.classList.add("chosen");
+
+    // the others vanish, nearest first
+    const c0 = centerOf(o.img);
+    options.filter(x => x !== o)
+      .map(x => ({ x, c: centerOf(x.img) }))
+      .sort((a, b) => Math.hypot(a.c.x - c0.x, a.c.y - c0.y) - Math.hypot(b.c.x - c0.x, b.c.y - c0.y))
+      .forEach(({ x, c }, k) => {
+        const delay = 60 + k * 70;
+        x.slot.style.setProperty("--vd", delay + "ms");
+        x.slot.classList.add("vanish");
+        setTimeout(() => { sparkle(c.x, c.y, 8, 0.8); Sound.pop(k); }, delay + 300);
       });
-    }, delay);
-  }
 
-  function land(r) {
-    r.state = "in";
-    const n = risks.filter(x => x.state === "in").length;
-    const c = centerOf(shield.img);
-    sparkle(c.x, c.y, 10, 1);
-    ring(c.x, c.y, 5 * unit());
-    bounce(shield.img, 1);
-    Sound.pop(n - 1);
-    Haptic.buzz(22);
-    if (n === risks.length) powerUp();
-    else refreshHint();
-  }
-
-  // all four are in: the shield charges up and grows into artboard 2
-  function powerUp() {
-    phase = "charging";
-    refreshHint();
-    Sound.charge();
-    Haptic.buzz([12, 40, 12, 40, 12]);
-    if (!reduceMotion) {
-      const a = 1.6;
-      shield.btn.animate([
-        { transform: "translate(0,0)" }, { transform: `translate(${-a}%, ${a * 0.5}%)` },
-        { transform: `translate(${a}%, ${-a * 0.4}%)` }, { transform: `translate(${-a * 0.7}%, ${-a * 0.3}%)` },
-        { transform: `translate(${a * 0.7}%, ${a * 0.4}%)` }, { transform: "translate(0,0)" },
-      ], { duration: 150, iterations: 3 });
-    }
-    shield.img.animate([
-      { filter: "brightness(1)" }, { filter: "brightness(1.7) saturate(1.25)", offset: 0.6 }, { filter: "brightness(1)" },
-    ], { duration: 900, easing: "ease-out" });
-
+    // the picked one rushes to the middle and grows
+    const dur = reduceMotion ? 350 : 820;
     setTimeout(() => {
-      const c = bigShieldCenter();
-      shield.slot.classList.remove("small");
-      scene.classList.add("protected");
-      doFlash(c);
-      ring(c.x, c.y, c.size / 14);
-      setTimeout(() => ring(c.x, c.y, c.size / 9), 140);
-      sparkle(c.x, c.y, 30, 3.4);
-      Embers.kick(1);
-      Sound.power();
-      Haptic.buzz([60, 40, 140]);
-      setTimeout(() => {
-        phase = "protected";
-        if (CONFIG.autoReset > 0) resetTimer = setTimeout(reset, CONFIG.autoReset * 1000);
-        hintTimer = setTimeout(refreshHint, 2600);   // later, invite a tap to play again
-        shield.btn.setAttribute("aria-label", "แตะเพื่อเริ่มใหม่");
-      }, 1000);
-    }, 460);
+      Sound.whoosh();
+      moveSlot(o, P, dur, reduceMotion ? "ease-out" : "cubic-bezier(.34,1.3,.5,1)");
+      setTimeout(arrive, dur * 0.8);
+    }, 380);
   }
 
-  // back to artboard 1: the shield shrinks and the orbs bounce back to their places
+  function arrive() {
+    const c = pickedCenter();
+    scene.classList.add("picked");
+    doFlash(c);
+    ring(c.x, c.y, c.size / 14);
+    setTimeout(() => ring(c.x, c.y, c.size / 9), 140);
+    sparkle(c.x, c.y, 26, 3.2);
+    Embers.kick(1);
+    Sound.arrive();
+    Haptic.buzz(40);
+    setTimeout(() => {
+      phase = "picked";
+      shake(true);
+      if (CONFIG.shakeEvery > 0)
+        shakeTimer = setInterval(() => { if (!document.hidden) shake(false); }, CONFIG.shakeEvery * 1000);
+      if (CONFIG.autoReset > 0) resetTimer = setTimeout(reset, CONFIG.autoReset * 1000);
+    }, 360);
+  }
+
+  // "you picked this one": strong = with sound + vibration, otherwise a gentle reminder
+  function shake(strong) {
+    if (!picked || phase !== "picked") return;
+    const now = performance.now();
+    if (now - lastShake < 700) return;
+    lastShake = now;
+    const c = centerOf(picked.img);
+    sparkle(c.x, c.y, strong ? 16 : 8, strong ? 2.6 : 1.8);
+    if (strong) { Sound.shake(); Haptic.buzz([35, 45, 35, 45, 35, 45, 80]); }
+    if (reduceMotion) { bounce(picked.img, strong ? 1 : 0.5); return; }
+    const a = strong ? 1 : 0.5;
+    const f = (r, x, s, offset) => ({ transform: `rotate(${r * a}deg) translateX(${x * a}%) scale(${1 + s * a})`, offset });
+    picked.btn.animate([
+      f(0, 0, 0, 0), f(-10, -3, 0.07, 0.12), f(9, 3, 0.07, 0.26), f(-8, -2.4, 0.06, 0.4),
+      f(6, 2, 0.05, 0.54), f(-4, -1.2, 0.03, 0.68), f(2, 0.5, 0.01, 0.82), f(0, 0, 0, 1),
+    ], { duration: strong ? 780 : 620, easing: "ease-out" });
+  }
+
+  // back to the choice (keyboard R, or CONFIG.autoReset)
   function reset() {
-    if (phase !== "protected") return;
+    if (phase !== "picked") return;
     phase = "resetting";
-    clearTimeout(resetTimer); clearTimeout(hintTimer);
-    refreshHint();
+    clearInterval(shakeTimer); clearTimeout(resetTimer);
+    const o = picked;
+    scene.classList.remove("picked");
     Sound.reset();
-    const c0 = centerOf(shield.img);
-    sparkle(c0.x, c0.y, 14, 2.2);
-    shield.slot.classList.add("small");
-    scene.classList.remove("protected");
-    let back = 0;
+    moveSlot(o, o, reduceMotion ? 250 : 520, "cubic-bezier(.5,0,.3,1)");
     setTimeout(() => {
-      risks.forEach((r, k) => setTimeout(() => {
-        const from = centerOf(shield.img), to = centerOf(r.img);   // the hidden orb still holds its place
-        const el = flyer(r.image, to.size);
-        el.style.opacity = "0";
-        fly(el, from, to, {
-          dur: rand(620, 720), curve: rand(0.15, 0.3) * (k % 2 ? 1 : -1), ease: easeOutBack,
-          rot: [rand(120, 200) * sign(), 0], trail: true,
-          scale: (t) => 0.2 + 0.8 * Math.min(1, t / 0.7),
-          opacity: (t) => (t < 0.12 ? t / 0.12 : 1),
-          onEnd: () => {
-            el.remove();
-            r.slot.classList.remove("gone");
-            r.state = "home";
-            popIn(r.img);
-            const p = centerOf(r.img);
-            sparkle(p.x, p.y, 8, 0.9);
-            Sound.pop(k);
-            Haptic.buzz(15);
-            if (++back === risks.length) { phase = "risks"; refreshHint(); }
-          },
-        });
-      }, k * 110));
-    }, 300);
+      o.slot.classList.remove("chosen");
+      o.btn.setAttribute("aria-pressed", "false");
+      options.filter(x => x !== o).forEach((x, k) => {
+        x.slot.style.setProperty("--vd", k * 80 + "ms");
+        x.slot.classList.remove("vanish");
+      });
+    }, reduceMotion ? 200 : 400);
+    setTimeout(() => { picked = null; phase = "choose"; refreshHint(); }, 1100);
   }
 
-  // if this tap just switched to full screen, let the screen settle before things fly
+  // if this tap just switched to full screen, let the screen settle before things move
   const settle = (fn) => (performance.now() - fsRequestedAt < 200 ? setTimeout(fn, 380) : fn());
 
-  shield.btn.addEventListener("click", (e) => {
+  options.forEach(o => o.btn.addEventListener("click", (e) => {
     Sound.unlock();
-    if (phase === "risks") {
-      const left = risks.filter(r => r.state === "home");
-      if (!left.length) return;
-      Sound.press(); Haptic.buzz(15); press(shield.btn); tapRing(e, shield.btn);
-      settle(() => left.forEach((r, k) => absorb(r, 60 + k * CONFIG.flyGap)));
-    } else if (phase === "protected") {
-      Sound.press(); Haptic.buzz(15); press(shield.btn); tapRing(e, shield.btn);
-      settle(reset);
-    }
-  });
-  risks.forEach(r => r.btn.addEventListener("click", (e) => {
-    Sound.unlock();
-    if (phase !== "risks" || r.state !== "home") return;
-    Sound.press(); Haptic.buzz(15); tapRing(e, r.btn);
-    settle(() => absorb(r, 0));
+    if (phase === "choose") settle(() => pick(o, e));
+    else if (phase === "picked" && o === picked) shake(true);
   }));
 
   /* ---------------- sound + fullscreen buttons ---------------- */
@@ -941,12 +850,13 @@ const CONFIG = {
     }, true);
   }
 
-  /* ---------------- keyboard ---------------- */
+  /* ---------------- keyboard (for testing on a computer) ---------------- */
   document.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     const k = e.key.toLowerCase();
-    const onButton = e.target.closest && e.target.closest("button");
-    if ((k === " " || k === "enter") && !onButton) { e.preventDefault(); shield.btn.click(); }
+    const n = parseInt(k, 10);
+    if (n >= 1 && n <= options.length) { Sound.unlock(); pick(options[n - 1]); }
+    else if (k === " " && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); shake(true); }
     else if (k === "r") reset();
     else if (k === "m") { Sound.toggle(); renderMute(); }
     else if (k === "f" && fsSupported) toggleFullscreen();
@@ -964,7 +874,7 @@ const CONFIG = {
       probe.src = versioned(src);
     });
   }
-  const orbLoads = [...CONFIG.risks.map(r => r.image), SH.image].map(src => loadImage(src).catch(() => null));
+  const orbLoads = CONFIG.options.map(o => loadImage(o.image).catch(() => null));
   loadImage(CONFIG.background).then(() => {
     bgImg.src = versioned(CONFIG.background);
     document.documentElement.style.setProperty("--img", cssUrl(versioned(CONFIG.background)));
