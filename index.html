@@ -118,6 +118,7 @@
   }
   .slot.vanish .orb{pointer-events:none}
   .slot.chosen{z-index:2}
+  .slot.deco .orb{pointer-events:none; cursor:default}   /* shown, but not an option */
   .orb{
     position:absolute; inset:0; border:0; padding:0; margin:0;
     background:none; border-radius:50%; cursor:pointer; pointer-events:auto;
@@ -315,21 +316,21 @@
    ดูค่าได้จากหน้าต่าง Transform ใน Illustrator โดยตั้งจุดอ้างอิงเป็นมุมซ้ายบน: X, Y = มุมซ้ายบนของรูป
 
    วิธีเล่น (ล้อกับวิดีโอโหวตบนเวที):
-     1. แตะลูกแก้ว 1 ลูก = ลูกอื่นหายไป ลูกที่เลือกลอยมาตรงกลางเป็นภาพใหญ่ (ตำแหน่งตามอาร์ตบอร์ด 2) แล้วสั่นว่า "เลือกอันนี้"
+     1. แตะลูกแก้วโรค 1 ลูก (โล่ตรงกลางกดไม่ได้) = ลูกอื่นหายไป ลูกที่เลือกลอยมาตรงกลางเป็นภาพใหญ่ (ตำแหน่งตามอาร์ตบอร์ด 2) แล้วสั่นว่า "เลือกอันนี้"
      2. มีเกจพลังรอบภาพ แตะรัวๆ (ตรงไหนของจอก็ได้) เพื่อเติมพลัง
      3. เกจเต็ม = ภาพแตกกระจาย กลายเป็นโล่ แล้วตัวหนังสือ PROTECT 50+ ขึ้นมาทับกลางโล่
      - เลือกได้ครั้งเดียว · โหลดหน้าใหม่ = เล่นใหม่ได้
-     - คีย์บอร์ด (ไว้ทดสอบ): 1-5 = เลือก · Space = แตะเติมพลัง · R = กลับไปหน้าเลือก · M = เสียง · F = เต็มจอ
+     - คีย์บอร์ด (ไว้ทดสอบ): 1-4 = เลือก (ตามลำดับลูกที่กดได้) · Space = แตะเติมพลัง · R = กลับไปหน้าเลือก · M = เสียง · F = เต็มจอ
    ===================================================================== */
 const CONFIG = {
   background: "img/bg.jpg",            // ภาพพื้นหลัง (อาร์ตบอร์ด 1 ที่เอาลูกแก้วออกแล้ว)
   artboard: { w: 1440, h: 2160 },      // ขนาดอาร์ตบอร์ด
 
-  // ตัวเลือก (ลูกแก้ว) ทั้งหมด
+  // ลูกแก้วทั้งหมด · selectable: false = แสดงเฉยๆ กดไม่ได้ (หายไปพร้อมลูกอื่นตอนมีคนเลือก)
   options: [
     { id: "heart",    label: "โรคหัวใจ",   image: "img/orb-heart.webp",    x: 216, y: 1012, size: 411 },
     { id: "lungs",    label: "โรคปอด",     image: "img/orb-lungs.webp",    x: 814, y: 1012, size: 411 },
-    { id: "shield",   label: "โล่ป้องกัน", image: "img/orb-shield.webp",   x: 521, y: 1367, size: 398 },
+    { id: "shield",   label: "โล่ป้องกัน", image: "img/orb-shield.webp",   x: 521, y: 1367, size: 398, selectable: false },
     { id: "kidney",   label: "โรคไต",      image: "img/orb-kidney.webp",   x: 72,  y: 1573, size: 411 },
     { id: "diabetes", label: "โรคเบาหวาน", image: "img/orb-diabetes.webp", x: 957, y: 1573, size: 411 },
   ],
@@ -350,7 +351,7 @@ const CONFIG = {
   // หลังเลือก: แตะรัวๆ เติมเกจพลังรอบภาพ
   charge: {
     taps: 20,                          // จำนวนครั้งที่ต้องแตะจนเกจเต็ม
-    text: "แตะรัวๆ เพื่อเพิ่มพลัง!",     // ข้อความชวนแตะ ("" = ไม่แสดง)
+    text: "",                          // ข้อความชวนแตะใต้ภาพ เช่น "แตะรัวๆ เพื่อเพิ่มพลัง!" ("" = ไม่แสดง)
   },
   // เกจเต็มแล้ว ภาพแตกออก กลายเป็นภาพนี้ พร้อมตัวหนังสือทับกลาง (หน่วย pt · dy = เลื่อนตัวหนังสือขึ้น(-)/ลง(+))
   final: {
@@ -434,10 +435,12 @@ const CONFIG = {
   }
 
   const STEP = 0.5;   // seconds between each orb's invitation pulse
+  const choices = CONFIG.options.filter(o => o.selectable !== false);
   scene.style.setProperty("--step", STEP + "s");
-  scene.style.setProperty("--cycle", STEP * CONFIG.options.length + "s");
+  scene.style.setProperty("--cycle", STEP * choices.length + "s");
 
   const options = CONFIG.options.map((o, i) => {
+    const canPick = o.selectable !== false;
     const slot = document.createElement("div");
     slot.className = "slot";
     const btn = document.createElement("button");
@@ -450,14 +453,23 @@ const CONFIG = {
     fl.style.setProperty("--dur", rand(3.4, 4.6).toFixed(2) + "s");
     const img = document.createElement("img");
     img.src = versioned(o.image); img.alt = ""; img.draggable = false;
-    const hint = document.createElement("span");
-    hint.className = "hint"; hint.setAttribute("aria-hidden", "true");
-    hint.style.setProperty("--i", i);
-    fl.appendChild(img); btn.appendChild(fl); slot.append(btn, hint);
+    fl.appendChild(img); btn.appendChild(fl); slot.appendChild(btn);
+    if (canPick) {
+      const hint = document.createElement("span");
+      hint.className = "hint"; hint.setAttribute("aria-hidden", "true");
+      hint.style.setProperty("--i", choices.indexOf(o));
+      slot.appendChild(hint);
+    } else {
+      // decoration only: no tap, no focus, no invitation pulse
+      slot.classList.add("deco");
+      btn.disabled = true; btn.tabIndex = -1;
+      btn.setAttribute("aria-hidden", "true");
+    }
     orbsBox.appendChild(slot);
     place(slot, o.x, o.y, o.size, o.size);
-    return { ...o, i, slot, btn, img };
+    return { ...o, i, slot, btn, img, canPick };
   });
+  const pickable = options.filter(o => o.canPick);
 
   const P = CONFIG.picked;
   const raySize = P.size * 1.9;
@@ -940,7 +952,7 @@ const CONFIG = {
   }
 
   function pick(o, e) {
-    if (phase !== "choose") return;
+    if (phase !== "choose" || !o.canPick) return;
     phase = "picking";
     picked = o;
     refreshHint();
@@ -1185,7 +1197,7 @@ const CONFIG = {
   // if this tap just switched to full screen, let the screen settle before things move
   const settle = (fn) => (performance.now() - fsRequestedAt < 200 ? setTimeout(fn, 380) : fn());
 
-  options.forEach(o => o.btn.addEventListener("click", (e) => {
+  pickable.forEach(o => o.btn.addEventListener("click", (e) => {
     Sound.unlock();
     if (phase === "choose") settle(() => pick(o, e));
   }));
@@ -1255,7 +1267,7 @@ const CONFIG = {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     const k = e.key.toLowerCase();
     const n = parseInt(k, 10);
-    if (n >= 1 && n <= options.length) { Sound.unlock(); pick(options[n - 1]); }
+    if (n >= 1 && n <= pickable.length) { Sound.unlock(); pick(pickable[n - 1]); }
     else if (k === " " && !(e.target.closest && e.target.closest("button"))) {
       e.preventDefault();
       Sound.unlock();
