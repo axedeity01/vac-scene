@@ -2,3 +2,5 @@
 *.ai
 # QR codes for printing stay on this computer
 qr-code*
+# 4K originals (the page uses the smaller exports in img/)
+img/Protect_50_No_Effects_4K_Transparent.png

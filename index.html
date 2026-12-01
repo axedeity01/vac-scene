@@ -154,6 +154,60 @@
     40%,100%{transform:scale(1.24); opacity:0}
   }
 
+  .scene.await-tap .slot.chosen .hint{animation:hint 1.3s ease-out 0s infinite}
+  .scene.tremble .slot.chosen .orb{animation:tremble .11s linear infinite}
+  @keyframes tremble{
+    0%,100%{transform:translate(0,0)} 25%{transform:translate(-.8%, .6%)}
+    50%{transform:translate(.7%, -.5%)} 75%{transform:translate(-.5%, -.6%)}
+  }
+
+  /* ---------- power gauge around the picked orb ---------- */
+  .gauge{
+    position:absolute; z-index:3; pointer-events:none; overflow:visible;
+    opacity:0; transform:scale(.82);
+    transition:opacity .35s ease, transform .5s cubic-bezier(.3,1.4,.5,1);
+    filter:drop-shadow(0 0 calc(var(--u, 4px) * 1.1) rgba(255,70,120,.9));
+  }
+  .gauge.on{opacity:1; transform:scale(1)}
+  .gauge.full{opacity:0; transform:scale(1.28); transition:opacity .45s ease .1s, transform .55s cubic-bezier(.2,.8,.3,1)}
+  .gauge .track{fill:none; stroke:rgba(255,190,210,.2); stroke-width:2.2}
+  .gauge .bar{fill:none; stroke:url(#gaugeGrad); stroke-width:2.8; stroke-linecap:round; stroke-dasharray:0.001 100; transition:stroke-dasharray .2s ease-out}
+  .gauge .headg{transform-box:view-box; transform-origin:50% 50%; transition:transform .2s ease-out}
+  .gauge .head{fill:#fff}
+
+  /* "tap tap tap" prompt */
+  .caption{
+    position:absolute; left:50%; z-index:9; pointer-events:none; white-space:nowrap;
+    transform:translate(-50%, 10px); opacity:0; transition:opacity .3s ease, transform .3s ease;
+    font-weight:700; font-size:clamp(17px, 5.2vw, 30px); letter-spacing:.02em; color:#fff;
+    text-shadow:0 0 14px rgba(255,50,110,.95), 0 2px 6px rgba(0,0,0,.6);
+  }
+  .caption.on{opacity:1; transform:translate(-50%, 0); animation:tapPulse .9s ease-in-out infinite}
+  @keyframes tapPulse{0%,100%{scale:1} 50%{scale:1.08}}
+
+  /* ---------- after the burst: the shield and the headline ---------- */
+  .slot.final{z-index:3; visibility:hidden}
+  .slot.final.show{visibility:visible}
+  .headline{
+    position:absolute; z-index:4; pointer-events:none; visibility:hidden; opacity:0;
+    filter:drop-shadow(0 0 calc(var(--u, 4px) * .9) rgba(25,0,10,.95)) drop-shadow(0 0 calc(var(--u, 4px) * 2.6) rgba(25,0,10,.75));
+  }
+  /* a soft dark pool behind the letters so the chrome text stays readable over the bright shield */
+  .headline::before{
+    content:""; position:absolute; inset:-8% 4%; z-index:-1;
+    background:radial-gradient(closest-side, rgba(30,0,12,.62), rgba(30,0,12,.3) 60%, rgba(30,0,12,0));
+  }
+  .headline.show{visibility:visible; opacity:1}
+  .headline img{position:absolute; inset:0; width:100%; height:100%; display:block}
+  .headshine{
+    position:absolute; inset:0; opacity:.85;
+    -webkit-mask:var(--mask) center/100% 100% no-repeat; mask:var(--mask) center/100% 100% no-repeat;
+    background:linear-gradient(100deg, rgba(255,255,255,0) 0 46%, rgba(255,255,255,.95) 50%, rgba(255,255,255,0) 54% 100%) no-repeat;
+    background-size:300% 100%; background-position:100% 0;
+  }
+  .headline.glint .headshine{animation:shine 4.5s ease-in-out .2s infinite}
+  .shard{position:absolute; left:0; top:0; pointer-events:none; will-change:transform, opacity}
+
   /* ---------- effects ---------- */
   .embers{position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:5}
   .flash{
@@ -227,10 +281,24 @@
     <canvas class="galaxy" id="galaxy" aria-hidden="true"></canvas>
     <div class="rays" id="rays" aria-hidden="true"><i></i></div>
     <div id="orbs" role="group" aria-label="เลือก 1 ข้อ"></div>
+    <svg class="gauge" id="gauge" viewBox="0 0 100 100" aria-hidden="true">
+      <defs>
+        <linearGradient id="gaugeGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#ff2d6f"/><stop offset=".55" stop-color="#ff7a45"/><stop offset="1" stop-color="#ffe9b0"/>
+        </linearGradient>
+      </defs>
+      <g transform="rotate(-90 50 50)">
+        <circle class="track" cx="50" cy="50" r="46"/>
+        <circle class="bar" id="gaugeBar" cx="50" cy="50" r="46" pathLength="100"/>
+      </g>
+      <g class="headg" id="gaugeHead"><circle class="head" cx="50" cy="4" r="2.3"/></g>
+    </svg>
+    <div class="headline" id="headline"><img alt="Protect 50+ patient story. Start with you"><span class="headshine"></span></div>
   </div>
   <canvas class="embers" id="embers" aria-hidden="true"></canvas>
   <div class="flash" id="flash" aria-hidden="true"></div>
   <div class="fx" id="fx"></div>
+  <div class="caption" id="caption" aria-live="polite"></div>
   <div class="error" id="error" hidden></div>
 </main>
 
@@ -247,9 +315,11 @@
    ดูค่าได้จากหน้าต่าง Transform ใน Illustrator โดยตั้งจุดอ้างอิงเป็นมุมซ้ายบน: X, Y = มุมซ้ายบนของรูป
 
    วิธีเล่น (ล้อกับวิดีโอโหวตบนเวที):
-     - แตะลูกแก้ว 1 ลูก = ลูกอื่นหายไป ลูกที่เลือกลอยมาตรงกลางเป็นภาพใหญ่ (ตำแหน่งตามอาร์ตบอร์ด 2) แล้วสั่นว่า "เลือกอันนี้"
-     - เลือกได้ครั้งเดียว · แตะภาพใหญ่ = สั่นอีกรอบ · โหลดหน้าใหม่ = เลือกใหม่ได้
-     - คีย์บอร์ด (ไว้ทดสอบ): 1-5 = เลือก · Space = สั่น · R = กลับไปหน้าเลือก · M = เสียง · F = เต็มจอ
+     1. แตะลูกแก้ว 1 ลูก = ลูกอื่นหายไป ลูกที่เลือกลอยมาตรงกลางเป็นภาพใหญ่ (ตำแหน่งตามอาร์ตบอร์ด 2) แล้วสั่นว่า "เลือกอันนี้"
+     2. มีเกจพลังรอบภาพ แตะรัวๆ (ตรงไหนของจอก็ได้) เพื่อเติมพลัง
+     3. เกจเต็ม = ภาพแตกกระจาย กลายเป็นโล่ แล้วตัวหนังสือ PROTECT 50+ ขึ้นมาทับกลางโล่
+     - เลือกได้ครั้งเดียว · โหลดหน้าใหม่ = เล่นใหม่ได้
+     - คีย์บอร์ด (ไว้ทดสอบ): 1-5 = เลือก · Space = แตะเติมพลัง · R = กลับไปหน้าเลือก · M = เสียง · F = เต็มจอ
    ===================================================================== */
 const CONFIG = {
   background: "img/bg.jpg",            // ภาพพื้นหลัง (อาร์ตบอร์ด 1 ที่เอาลูกแก้วออกแล้ว)
@@ -277,8 +347,19 @@ const CONFIG = {
     burst: 480,    // จังหวะที่เลือก วงจะหมุนพุ่งเร็วถึงเท่านี้ แล้วค่อยๆ ช้าลงเหลือ picked
   },
 
-  shakeEvery: 5,        // ภาพที่เลือกสั่นเบาๆ ซ้ำทุกกี่วินาที (ไม่มีเสียง/ไม่สั่นเครื่อง) · 0 = ไม่สั่นซ้ำ
-  autoReset: 0,         // กลับไปหน้าเลือกเองหลังกี่วินาที · 0 = ไม่กลับ (เลือกได้ครั้งเดียว)
+  // หลังเลือก: แตะรัวๆ เติมเกจพลังรอบภาพ
+  charge: {
+    taps: 20,                          // จำนวนครั้งที่ต้องแตะจนเกจเต็ม
+    text: "แตะรัวๆ เพื่อเพิ่มพลัง!",     // ข้อความชวนแตะ ("" = ไม่แสดง)
+  },
+  // เกจเต็มแล้ว ภาพแตกออก กลายเป็นภาพนี้ พร้อมตัวหนังสือทับกลาง (หน่วย pt · dy = เลื่อนตัวหนังสือขึ้น(-)/ลง(+))
+  final: {
+    image: "img/orb-shield.webp",
+    headline: { image: "img/protect-50.webp", w: 1240, h: 430, dy: 0 },
+  },
+
+  shakeEvery: 4,        // ถ้าไม่มีใครแตะเกินกี่วินาที ภาพจะสั่นเบาๆ ชวนแตะ (ไม่มีเสียง/ไม่สั่นเครื่อง) · 0 = ปิด
+  autoReset: 0,         // จบแล้วกลับไปหน้าเลือกเองหลังกี่วินาที · 0 = ไม่กลับ (เล่นได้ครั้งเดียว)
 
   // แสงวิ่งผ่านโลโก้ VAC-SCENE (ใส่ mask: "" เพื่อปิด) · ใช้ได้เมื่อเปิดผ่านเว็บ (http/https)
   titleShine: { mask: "img/title.webp", x: 20, y: 358, w: 1390, h: 521 },
@@ -290,7 +371,7 @@ const CONFIG = {
   sound: true,          // เปิดเสียงเป็นค่าเริ่มต้น
   volume: 0.9,          // ความดัง 0-1
   // ใช้ไฟล์เสียงของตัวเองได้ เช่น "sound/pop.mp3" (เว้นว่าง = ใช้เสียงที่สร้างในโปรแกรม)
-  soundFiles: { press: "", pop: "", whoosh: "", arrive: "", shake: "", reset: "" },
+  soundFiles: { press: "", pop: "", whoosh: "", arrive: "", shake: "", tap: "", charge: "", shatter: "", reveal: "", reset: "" },
 
   vibrate: true,        // สั่นเครื่องบนมือถือ
   embers: true,         // ประกายไฟลอยขึ้นทั้งจอ
@@ -382,6 +463,34 @@ const CONFIG = {
   const raySize = P.size * 1.9;
   place(rays, P.x + P.size / 2 - raySize / 2, P.y + P.size / 2 - raySize / 2, raySize, raySize);
 
+  // what the picked orb turns into once the gauge is full: the shield, with the headline over it
+  const F = CONFIG.final, HL = F.headline;
+  const fin = (() => {
+    const slot = document.createElement("div");
+    slot.className = "slot final";
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "orb"; btn.tabIndex = -1;
+    btn.setAttribute("aria-label", "Protect 50+");
+    const fl = document.createElement("span");
+    fl.className = "float";
+    fl.style.setProperty("--dur", "4.2s");
+    const img = document.createElement("img");
+    img.src = versioned(F.image); img.alt = ""; img.draggable = false;
+    fl.appendChild(img); btn.appendChild(fl); slot.appendChild(btn);
+    orbsBox.appendChild(slot);
+    place(slot, P.x, P.y, P.size, P.size);
+    return { slot, btn, img };
+  })();
+  const gauge = $("gauge"), gaugeBar = $("gaugeBar"), gaugeHead = $("gaugeHead");
+  const GS = P.size * 1.17;   // the gauge ring sits just outside the orb's glow
+  place(gauge, P.x + P.size / 2 - GS / 2, P.y + P.size / 2 - GS / 2, GS, GS);
+  const headline = $("headline");
+  place(headline, P.x + P.size / 2 - HL.w / 2, P.y + P.size / 2 - HL.h / 2 + (HL.dy || 0), HL.w, HL.h);
+  headline.querySelector("img").src = versioned(HL.image);
+  headline.querySelector(".headshine").style.setProperty("--mask", cssUrl(versioned(HL.image)));
+  const caption = $("caption");
+  caption.textContent = (CONFIG.charge && CONFIG.charge.text) || "";
+
   const T = CONFIG.titleShine;
   if (T && T.mask && !reduceMotion) {
     place(shine, T.x, T.y, T.w, T.h);
@@ -441,7 +550,7 @@ const CONFIG = {
   const Galaxy = (() => {
     const G = CONFIG.galaxy, c = $("galaxy");
     const g = c.getContext && c.getContext("2d");
-    if (!G || !G.loops || !G.loops.length || !g) { c.remove(); return { resize() {}, start() {}, burst() {}, mode() {}, loads: [] }; }
+    if (!G || !G.loops || !G.loops.length || !g) { c.remove(); return { resize() {}, start() {}, burst() {}, mode() {}, charge() {}, loads: [] }; }
     let W = 0, H = 0, dpr = 1, raf = 0, last = 0, speed = G.idle, target = G.idle;
     const loops = G.loops.map(L => {
       const o = { L, angle: 0, ready: false, img: new Image() };
@@ -497,6 +606,7 @@ const CONFIG = {
       resize, start, loads: loops.map(o => o.load),
       burst() { if (G.burst) speed = G.burst; },
       mode(picked) { target = picked ? G.picked : G.idle; },
+      charge(v) { target = G.picked + (G.burst - G.picked) * 0.45 * v; },   // spins up as the gauge fills
     };
   })();
 
@@ -519,6 +629,16 @@ const CONFIG = {
     const stops = CONFIG.surround.map(([f, c]) => `${c} ${(box.top + f * H).toFixed(1)}px`).join(", ");
     stage.style.background = `linear-gradient(180deg, ${stops})`;
     placeWings(vw, vh);
+    scene.style.setProperty("--u", (box.width / 100) + "px");
+    // tap prompt: in the empty band under the picture when there is one, otherwise just above the gauge
+    const gapB = vh - box.top - box.height;
+    if (gapB >= 72) {
+      caption.style.top = "";
+      caption.style.bottom = Math.max(62, gapB / 2 - 16) + "px";
+    } else {
+      caption.style.bottom = "";
+      caption.style.top = Math.max(8, box.top + (P.y + P.size / 2 - GS / 2) / AH * box.height - 46) + "px";
+    }
     Embers.resize();
     Galaxy.resize();
   }
@@ -670,6 +790,30 @@ const CONFIG = {
         tone({ f: 1318.51, type: "sine", dur: 0.3, gain: 0.22, at: 0.46 });
         tone({ f: 1975.53, type: "sine", dur: 0.5, gain: 0.16, at: 0.54 });
       },
+      tap(v) {     // charging: every tap a little higher
+        if (!can("tap")) return;
+        const f = 320 + 980 * v;
+        tone({ f, f2: f * 1.5, type: "triangle", dur: 0.07, gain: 0.22 });
+        tone({ f: f * 2, type: "sine", dur: 0.05, gain: 0.07, at: 0.01 });
+      },
+      charge() {   // the gauge is full: power surges
+        if (!can("charge")) return;
+        noise({ dur: 0.5, from: 300, to: 4200, gain: 0.18 });
+        tone({ f: 220, f2: 1320, type: "sawtooth", dur: 0.48, gain: 0.06, attack: 0.05 });
+        tone({ f: 330, f2: 1760, type: "sine", dur: 0.48, gain: 0.14, attack: 0.05 });
+      },
+      shatter() {  // the orb bursts like glass
+        if (!can("shatter")) return;
+        tone({ f: 110, f2: 36, type: "sine", dur: 0.7, gain: 0.8 });
+        noise({ dur: 0.35, from: 7000, to: 2500, gain: 0.32 });
+        for (let i = 0; i < 9; i++)
+          tone({ f: rand(2400, 5200), type: "sine", dur: rand(0.08, 0.2), gain: rand(0.05, 0.11), at: 0.03 + i * rand(0.025, 0.05) });
+      },
+      reveal() {   // the headline lands
+        if (!can("reveal")) return;
+        [1046.5, 1318.51, 1567.98, 2093].forEach((f, i) => tone({ f, type: "triangle", dur: 0.6, gain: 0.14, at: i * 0.07 }));
+        tone({ f: 523.25, type: "sine", dur: 1.2, gain: 0.18, attack: 0.02 });
+      },
       reset() {
         if (!can("reset")) return;
         noise({ dur: 0.45, from: 2800, to: 500, gain: 0.14 });
@@ -783,9 +927,13 @@ const CONFIG = {
   }
 
   /* ---------------- the vote ---------------- */
-  // choose → picking → picked (→ resetting → choose, only via R / autoReset)
-  let phase = "choose", picked = null;
+  // choose → picking → charge → burst → reveal → final   (→ resetting → choose: only via R / autoReset)
+  let phase = "choose", picked = null, level = 0, lastTap = 0;
   let shakeTimer = 0, resetTimer = 0, lastShake = 0;
+  // timers of the burst/reveal sequence, so a reset can cancel them all
+  let pending = [];
+  const later = (fn, ms) => { const id = setTimeout(() => { pending = pending.filter(x => x !== id); fn(); }, ms); pending.push(id); };
+  const cancelPending = () => { pending.forEach(clearTimeout); pending = []; };
 
   function refreshHint() {
     scene.classList.toggle("idle", CONFIG.hintPulse && phase === "choose");
@@ -836,15 +984,13 @@ const CONFIG = {
     setTimeout(() => {
       phase = "picked";
       shake(true);
-      if (CONFIG.shakeEvery > 0)
-        shakeTimer = setInterval(() => { if (!document.hidden) shake(false); }, CONFIG.shakeEvery * 1000);
-      if (CONFIG.autoReset > 0) resetTimer = setTimeout(reset, CONFIG.autoReset * 1000);
+      startCharge();
     }, 360);
   }
 
   // "you picked this one": strong = with sound + vibration, otherwise a gentle reminder
   function shake(strong) {
-    if (!picked || phase !== "picked") return;
+    if (!picked || (phase !== "picked" && phase !== "charge")) return;
     const now = performance.now();
     if (now - lastShake < 700) return;
     lastShake = now;
@@ -860,13 +1006,168 @@ const CONFIG = {
     ], { duration: strong ? 780 : 620, easing: "ease-out" });
   }
 
+  /* ----- charge: tap tap tap to fill the gauge ----- */
+  function setGauge(v) {
+    gaugeBar.style.strokeDasharray = `${Math.max(0.001, v * 100)} 100`;
+    gaugeHead.style.transform = `rotate(${v * 360}deg)`;
+  }
+
+  function startCharge() {
+    phase = "charge";
+    level = 0;
+    lastTap = performance.now();
+    setGauge(0);
+    gauge.classList.remove("full");
+    gauge.classList.add("on");
+    scene.classList.add("await-tap");
+    if (caption.textContent) caption.classList.add("on");
+    // nobody tapping for a while: a gentle shake as a nudge
+    if (CONFIG.shakeEvery > 0)
+      shakeTimer = setInterval(() => {
+        const quiet = CONFIG.shakeEvery * 1000;
+        if (!document.hidden && performance.now() - lastTap > quiet && performance.now() - lastShake > quiet) shake(false);
+      }, 500);
+  }
+
+  function chargeTap(e) {
+    if (phase !== "charge") return;
+    const taps = Math.max(1, (CONFIG.charge && CONFIG.charge.taps) || 20);
+    level = Math.min(1, level + 1 / taps);
+    lastTap = performance.now();
+    scene.classList.remove("await-tap");
+    setGauge(level);
+    const c = centerOf(picked.img);
+    if (e && e.clientX) tapRing(e, picked.btn);
+    sparkle(c.x, c.y, 6, 1.4 + level * 1.6);
+    if (!reduceMotion) bounce(picked.img, 0.35 + level * 0.5);
+    picked.img.style.filter = `brightness(${1 + level * 0.5}) saturate(${1 + level * 0.25})`;   // glows hotter as it fills
+    scene.classList.toggle("tremble", !reduceMotion && level >= 0.6);
+    Sound.tap(level);
+    Haptic.buzz(10);
+    Embers.kick(0.2 + level * 0.5);
+    Galaxy.charge(level);
+    if (level >= 1) burst();
+  }
+
+  /* ----- full: the orb shatters and the shield appears ----- */
+  function burst() {
+    phase = "burst";
+    clearInterval(shakeTimer);
+    caption.classList.remove("on");
+    gauge.classList.add("full");
+    Sound.charge();
+    Haptic.buzz([15, 30, 15, 30, 15, 30, 15]);
+    const o = picked, wind = reduceMotion ? 150 : 480;
+    if (!reduceMotion) {
+      const f = (x, y, r) => ({ transform: `translate(${x}%, ${y}%) rotate(${r}deg)` });
+      o.btn.animate([f(0, 0, 0), f(-2, 1.5, -3), f(2, -1.2, 3), f(-2.4, -1, -2), f(2.2, 1.4, 3), f(-1.6, 1, -2), f(0, 0, 0)],
+        { duration: 160, iterations: 3 });
+    }
+    o.img.animate([{ filter: o.img.style.filter || "none" }, { filter: "brightness(2.4) saturate(1.3)" }], { duration: wind, fill: "forwards" });
+    later(() => {
+      const c = pickedCenter();
+      shatter(o);
+      o.slot.classList.add("gone");
+      o.img.getAnimations().forEach(a => a.cancel());
+      o.img.style.filter = "";
+      scene.classList.remove("tremble");
+      gauge.classList.remove("on");
+      doFlash(c);
+      ring(c.x, c.y, c.size / 12);
+      later(() => ring(c.x, c.y, c.size / 7), 120);
+      later(() => ring(c.x, c.y, c.size / 4.5), 260);
+      sparkle(c.x, c.y, 40, 4.2);
+      Embers.kick(1);
+      Galaxy.burst();
+      Galaxy.mode(true);
+      Sound.shatter();
+      Haptic.buzz([90, 40, 180]);
+      later(revealShield, 260);
+    }, wind);
+  }
+
+  // glass shards: copies of the orb, each clipped to a piece of a cracked circle, flying apart
+  function shatter(o) {
+    if (reduceMotion) return;
+    const s = stage.getBoundingClientRect(), r = o.img.getBoundingClientRect();
+    const x = r.left - s.left, y = r.top - s.top, w = r.width;
+    const src = o.img.currentSrc || o.img.src;
+    const N = 11, cx = 50 + rand(-4, 4), cy = 50 + rand(-4, 4);
+    const cuts = Array.from({ length: N }, (_, i) => (i + rand(-0.3, 0.3)) / N * Math.PI * 2);
+    const inner = cuts.map(() => rand(20, 30));             // where each crack line bends
+    const pt = (a, d) => `${(cx + Math.cos(a) * d).toFixed(2)}% ${(cy + Math.sin(a) * d).toFixed(2)}%`;
+    const fly = (poly, mid, near) => {
+      const el = document.createElement("img");
+      el.className = "shard"; el.src = src; el.alt = "";
+      Object.assign(el.style, { width: w + "px", height: w + "px", clipPath: `polygon(${poly})` });
+      el.style.webkitClipPath = el.style.clipPath;
+      fx.appendChild(el);
+      const d = w * (near ? rand(0.2, 0.45) : rand(0.55, 1.05)), rot = rand(-150, 150);
+      const dx = Math.cos(mid) * d, dy = Math.sin(mid) * d, fall = w * rand(0.15, 0.35);
+      const at = (k, sc) => `translate(${x + dx * k}px, ${y + dy * k + (k > 0.6 ? fall * (k - 0.6) / 0.4 : 0)}px) rotate(${rot * k}deg) scale(${sc})`;
+      el.animate([
+        { transform: at(0, 1), opacity: 1 },
+        { transform: at(0.6, 0.92), opacity: 1, offset: 0.45 },
+        { transform: at(1, 0.6), opacity: 0 },
+      ], { duration: rand(750, 1050), easing: "cubic-bezier(.12,.75,.3,1)", fill: "forwards" }).onfinish = () => el.remove();
+    };
+    for (let i = 0; i < N; i++) {
+      const j = (i + 1) % N, a1 = cuts[i], a2 = j ? cuts[j] : cuts[0] + Math.PI * 2, am = (a1 + a2) / 2;
+      const midIn = pt(am, (inner[i] + inner[j]) / 2 * rand(0.9, 1.1));
+      fly(`${cx}% ${cy}%, ${pt(a1, inner[i])}, ${midIn}, ${pt(a2, inner[j])}`, am, true);
+      fly(`${pt(a1, inner[i])}, ${pt(a1, 74)}, ${pt(am, 76)}, ${pt(a2, 74)}, ${pt(a2, inner[j])}, ${midIn}`, am, false);
+    }
+  }
+
+  function revealShield() {
+    phase = "reveal";
+    fin.slot.classList.add("show");
+    const c = pickedCenter();
+    fin.btn.animate([
+      { transform: "scale(.15)", opacity: 0 },
+      { transform: "scale(1.14)", opacity: 1, offset: 0.6 },
+      { transform: "scale(.97)", opacity: 1, offset: 0.8 },
+      { transform: "scale(1)", opacity: 1 },
+    ], { duration: reduceMotion ? 300 : 700, easing: "cubic-bezier(.2,.8,.3,1)" });
+    fin.img.animate([{ filter: "brightness(2.2)" }, { filter: "brightness(1)" }], { duration: 900, easing: "ease-out" });
+    sparkle(c.x, c.y, 18, 2.4);
+    Sound.arrive();
+    later(revealHeadline, 650);
+  }
+
+  function revealHeadline() {
+    headline.classList.add("show");
+    headline.animate([
+      { transform: "scale(1.6)", opacity: 0 },
+      { transform: "scale(.96)", opacity: 1, offset: 0.65 },
+      { transform: "scale(1)", opacity: 1 },
+    ], { duration: reduceMotion ? 300 : 750, easing: "cubic-bezier(.2,.8,.3,1)" });
+    Sound.reveal();
+    Haptic.buzz(30);
+    later(() => {
+      if (!reduceMotion) headline.classList.add("glint");
+      phase = "final";
+      if (CONFIG.autoReset > 0) resetTimer = setTimeout(reset, CONFIG.autoReset * 1000);
+    }, 760);
+  }
+
   // back to the choice (keyboard R, or CONFIG.autoReset)
   function reset() {
-    if (phase !== "picked") return;
+    if (!["picked", "charge", "final"].includes(phase)) return;
     phase = "resetting";
+    cancelPending();
     clearInterval(shakeTimer); clearTimeout(resetTimer);
     const o = picked;
-    scene.classList.remove("picked");
+    level = 0;
+    setGauge(0);
+    gauge.classList.remove("on", "full");
+    caption.classList.remove("on");
+    scene.classList.remove("picked", "tremble", "await-tap");
+    headline.classList.remove("show", "glint");
+    fin.slot.classList.remove("show");
+    o.img.getAnimations().forEach(a => a.cancel());
+    o.img.style.filter = "";
+    o.slot.classList.remove("gone");
     Galaxy.mode(false);
     Sound.reset();
     moveSlot(o, o, reduceMotion ? 250 : 520, "cubic-bezier(.5,0,.3,1)");
@@ -887,8 +1188,22 @@ const CONFIG = {
   options.forEach(o => o.btn.addEventListener("click", (e) => {
     Sound.unlock();
     if (phase === "choose") settle(() => pick(o, e));
-    else if (phase === "picked" && o === picked) shake(true);
   }));
+  // charging counts every finger on the screen, the moment it touches (not on release)
+  stage.addEventListener("pointerdown", (e) => {
+    if (phase !== "charge" || e.button > 0) return;
+    Sound.unlock();
+    chargeTap(e);
+  });
+  // the finished shield answers a tap with a little bounce
+  fin.btn.addEventListener("click", () => {
+    if (phase !== "final") return;
+    const c = centerOf(fin.img);
+    bounce(fin.img, 0.6);
+    sparkle(c.x, c.y, 12, 2);
+    Sound.tap(0.8);
+    Haptic.buzz(12);
+  });
 
   /* ---------------- sound + fullscreen buttons ---------------- */
   const muteBtn = $("muteBtn");
@@ -941,7 +1256,11 @@ const CONFIG = {
     const k = e.key.toLowerCase();
     const n = parseInt(k, 10);
     if (n >= 1 && n <= options.length) { Sound.unlock(); pick(options[n - 1]); }
-    else if (k === " " && !(e.target.closest && e.target.closest("button"))) { e.preventDefault(); shake(true); }
+    else if (k === " " && !(e.target.closest && e.target.closest("button"))) {
+      e.preventDefault();
+      Sound.unlock();
+      if (phase === "charge") chargeTap(); else shake(true);
+    }
     else if (k === "r") reset();
     else if (k === "m") { Sound.toggle(); renderMute(); }
     else if (k === "f" && fsSupported) toggleFullscreen();
