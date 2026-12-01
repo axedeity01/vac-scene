@@ -85,6 +85,9 @@
   }
   @keyframes shine{0%{background-position:100% 0} 30%,100%{background-position:0 0}}
 
+  /* the light rings, spun live like a galaxy (black in the pictures drops out with screen) */
+  .galaxy{position:absolute; left:0; top:0; pointer-events:none; mix-blend-mode:screen}
+
   /* light rays behind the picked orb */
   .rays{
     position:absolute; pointer-events:none; border-radius:50%;
@@ -221,6 +224,7 @@
   <div class="scene" id="scene">
     <img class="bg" id="bg" alt="Vac-Scene: The Power of Adjuvanted">
     <span class="shine" id="shine" aria-hidden="true"></span>
+    <canvas class="galaxy" id="galaxy" aria-hidden="true"></canvas>
     <div class="rays" id="rays" aria-hidden="true"><i></i></div>
     <div id="orbs" role="group" aria-label="เลือก 1 ข้อ"></div>
   </div>
@@ -261,6 +265,18 @@ const CONFIG = {
   ],
   picked: { x: 278, y: 1069, size: 884 },   // ตำแหน่งและขนาดของภาพใหญ่หลังเลือก (อาร์ตบอร์ด 2)
 
+  // วงแสงด้านหลังหมุนแบบกาแลคซี: แยกเป็น 2 วงจากไฟล์ .ai แต่ละวงหมุนอยู่ในวงรีของตัวเอง
+  // (x, y, w, h = ตำแหน่งภาพ · cx, cy, ax, ay = วงรีที่ใช้หมุน · speed = คูณความเร็วของวงนั้น)
+  galaxy: {
+    loops: [
+      { image: "img/swirl-a.jpg", x: -332.6, y: 1040.6, w: 2083.7, h: 792.8, cx: 664.8, cy: 1401.6, ax: [-1007.5, 58.5], ay: [14.9, 256.8], speed: 1 },
+      { image: "img/swirl-b.jpg", x: -347.4, y: 1587.1, w: 1696.1, h: 442.9, cx: 445.3, cy: 1778.4, ax: [-695.3, 40.2], ay: [7.6, 131.7], speed: 1.4 },
+    ],
+    idle: 18,      // ความเร็วตอนรอเลือก (องศา/วินาที) · ใส่ค่าลบ = หมุนทวนเข็ม · 0 = ไม่หมุน
+    picked: 45,    // ความเร็วหลังเลือกแล้ว
+    burst: 480,    // จังหวะที่เลือก วงจะหมุนพุ่งเร็วถึงเท่านี้ แล้วค่อยๆ ช้าลงเหลือ picked
+  },
+
   shakeEvery: 5,        // ภาพที่เลือกสั่นเบาๆ ซ้ำทุกกี่วินาที (ไม่มีเสียง/ไม่สั่นเครื่อง) · 0 = ไม่สั่นซ้ำ
   autoReset: 0,         // กลับไปหน้าเลือกเองหลังกี่วินาที · 0 = ไม่กลับ (เลือกได้ครั้งเดียว)
 
@@ -268,7 +284,7 @@ const CONFIG = {
   titleShine: { mask: "img/title.webp", x: 20, y: 358, w: 1390, h: 521 },
 
   // สีพื้นที่ว่างรอบภาพ เมื่อสัดส่วนจอไม่เท่ารูป: [ตำแหน่งจากบนลงล่างของรูป 0-1, สี]
-  surround: [[0, "#200001"], [0.3, "#1f0002"], [0.45, "#4a0a2a"], [0.6, "#1e0018"], [0.72, "#3a0630"], [0.86, "#2a0228"], [1, "#180127"]],
+  surround: [[0, "#200001"], [0.3, "#1f0002"], [0.45, "#4a0a2a"], [0.6, "#1a0018"], [0.75, "#190023"], [0.9, "#160123"], [1, "#180127"]],
   align: { x: 0.5, y: 0.5 },   // ถ้าภาพไม่เต็มจอด้านไหน ให้ชิด: 0 = ซ้าย/บน, 0.5 = กลาง, 1 = ขวา/ล่าง
 
   sound: true,          // เปิดเสียงเป็นค่าเริ่มต้น
@@ -352,7 +368,7 @@ const CONFIG = {
     fl.style.setProperty("--d", rand(-4, 0).toFixed(2) + "s");
     fl.style.setProperty("--dur", rand(3.4, 4.6).toFixed(2) + "s");
     const img = document.createElement("img");
-    img.src = versioned(o.image); img.alt = ""; img.draggable = false; img.decoding = "async";
+    img.src = versioned(o.image); img.alt = ""; img.draggable = false;
     const hint = document.createElement("span");
     hint.className = "hint"; hint.setAttribute("aria-hidden", "true");
     hint.style.setProperty("--i", i);
@@ -419,6 +435,71 @@ const CONFIG = {
     return { resize, start, kick(v = 1) { boost = Math.max(boost, v); } };
   })();
 
+  /* ---------------- galaxy: the light rings spin, each inside its own ellipse ---------------- */
+  // A ring seen at an angle is an ellipse = circle stretched by A. Spinning it is p -> c + A·R(angle)·A⁻¹·(p - c),
+  // so each streak travels around its ellipse instead of the picture just turning flat.
+  const Galaxy = (() => {
+    const G = CONFIG.galaxy, c = $("galaxy");
+    const g = c.getContext && c.getContext("2d");
+    if (!G || !G.loops || !G.loops.length || !g) { c.remove(); return { resize() {}, start() {}, burst() {}, mode() {}, loads: [] }; }
+    let W = 0, H = 0, dpr = 1, raf = 0, last = 0, speed = G.idle, target = G.idle;
+    const loops = G.loops.map(L => {
+      const o = { L, angle: 0, ready: false, img: new Image() };
+      o.det = L.ax[0] * L.ay[1] - L.ay[0] * L.ax[1];   // < 0 means the axes are mirrored: flip the turn so + is always clockwise
+      o.load = new Promise(res => {
+        o.img.onload = () => { o.ready = true; draw(); res(); };
+        o.img.onerror = () => res();
+      });
+      o.img.decoding = "async";
+      o.img.src = versioned(L.image);
+      return o;
+    });
+    function resize() {
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      W = stage.clientWidth; H = stage.clientHeight;
+      c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+      // the canvas lives in the scene (behind the orbs) but covers the whole screen, so rings can spill past the picture
+      Object.assign(c.style, { left: -box.left + "px", top: -box.top + "px", width: W + "px", height: H + "px" });
+      draw();
+    }
+    function draw() {
+      if (!W) return;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, c.width, c.height);
+      g.globalCompositeOperation = "screen";
+      const s = box.width / AW;
+      for (const o of loops) {
+        if (!o.ready) continue;
+        const L = o.L, t = o.angle * Math.PI / 180 * (o.det < 0 ? -1 : 1);
+        const cs = Math.cos(t), sn = Math.sin(t);
+        const a0 = L.ax[0], a1 = L.ax[1], b0 = L.ay[0], b1 = L.ay[1], id = 1 / o.det;
+        const p00 = a0 * cs + b0 * sn, p01 = b0 * cs - a0 * sn, p10 = a1 * cs + b1 * sn, p11 = b1 * cs - a1 * sn;   // A·R
+        const m00 = id * (p00 * b1 - p01 * a1), m01 = id * (p01 * a0 - p00 * b0);                                  // ·A⁻¹
+        const m10 = id * (p10 * b1 - p11 * a1), m11 = id * (p11 * a0 - p10 * b0);
+        const cx = box.left + L.cx * s, cy = box.top + L.cy * s;
+        g.setTransform(dpr * m00, dpr * m10, dpr * m01, dpr * m11,
+          dpr * (cx - m00 * cx - m01 * cy), dpr * (cy - m10 * cx - m11 * cy));
+        g.drawImage(o.img, box.left + L.x * s, box.top + L.y * s, L.w * s, L.h * s);
+      }
+    }
+    function frame(t) {
+      raf = requestAnimationFrame(frame);
+      const dt = Math.min(0.05, (t - (last || t)) / 1000); last = t;
+      speed += (target - speed) * (1 - Math.pow(0.3, dt));   // glide towards the target speed
+      for (const o of loops) o.angle = (o.angle + speed * (o.L.speed || 1) * dt) % 360;
+      draw();
+    }
+    const moving = () => !reduceMotion && (G.idle || G.picked || G.burst);
+    function start() { if (moving() && !raf) { last = 0; raf = requestAnimationFrame(frame); } }
+    function stop() { cancelAnimationFrame(raf); raf = 0; }
+    document.addEventListener("visibilitychange", () => (document.hidden ? stop() : start()));
+    return {
+      resize, start, loads: loops.map(o => o.load),
+      burst() { if (G.burst) speed = G.burst; },
+      mode(picked) { target = picked ? G.picked : G.idle; },
+    };
+  })();
+
   /* ---------------- layout ---------------- */
   const box = { left: 0, top: 0, width: 0, height: 0 };   // where the artboard sits on the stage (px)
 
@@ -439,6 +520,7 @@ const CONFIG = {
     stage.style.background = `linear-gradient(180deg, ${stops})`;
     placeWings(vw, vh);
     Embers.resize();
+    Galaxy.resize();
   }
 
   // stretch a thin slice from each edge of the picture across the empty space beside it
@@ -730,10 +812,12 @@ const CONFIG = {
         setTimeout(() => { sparkle(c.x, c.y, 8, 0.8); Sound.pop(k); }, delay + 300);
       });
 
-    // the picked one rushes to the middle and grows
+    // the picked one rushes to the middle and grows, and the rings whirl up
     const dur = reduceMotion ? 350 : 820;
     setTimeout(() => {
       Sound.whoosh();
+      Galaxy.burst();
+      Galaxy.mode(true);
       moveSlot(o, P, dur, reduceMotion ? "ease-out" : "cubic-bezier(.34,1.3,.5,1)");
       setTimeout(arrive, dur * 0.8);
     }, 380);
@@ -783,6 +867,7 @@ const CONFIG = {
     clearInterval(shakeTimer); clearTimeout(resetTimer);
     const o = picked;
     scene.classList.remove("picked");
+    Galaxy.mode(false);
     Sound.reset();
     moveSlot(o, o, reduceMotion ? 250 : 520, "cubic-bezier(.5,0,.3,1)");
     setTimeout(() => {
@@ -874,7 +959,8 @@ const CONFIG = {
       probe.src = versioned(src);
     });
   }
-  const orbLoads = CONFIG.options.map(o => loadImage(o.image).catch(() => null));
+  // wait until the orbs on the page are decoded (not just downloaded), so they never pop in after the reveal
+  const orbLoads = [...options.map(o => (o.img.decode ? o.img.decode() : Promise.resolve()).catch(() => null)), ...Galaxy.loads];
   loadImage(CONFIG.background).then(() => {
     bgImg.src = versioned(CONFIG.background);
     document.documentElement.style.setProperty("--img", cssUrl(versioned(CONFIG.background)));
@@ -885,6 +971,7 @@ const CONFIG = {
       stage.classList.add("ready");
       refreshHint();
       Embers.start();
+      Galaxy.start();
     });
   }).catch((src) => {
     const msg = document.createElement("div");
