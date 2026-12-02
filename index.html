@@ -234,10 +234,11 @@
     position:absolute; z-index:4; pointer-events:none; visibility:hidden; opacity:0;
     filter:drop-shadow(0 0 calc(var(--u, 4px) * .9) rgba(25,0,10,.95)) drop-shadow(0 0 calc(var(--u, 4px) * 2.6) rgba(25,0,10,.75));
   }
-  /* a soft dark pool behind the letters so the chrome text stays readable over the bright shield */
+  /* a dark pool behind the letters: keeps the chrome text readable over the bright shield and
+     hides the "50+" printed on the shield icon, so it isn't seen twice */
   .headline::before{
-    content:""; position:absolute; inset:-8% 4%; z-index:-1;
-    background:radial-gradient(closest-side, rgba(30,0,12,.62), rgba(30,0,12,.3) 60%, rgba(30,0,12,0));
+    content:""; position:absolute; inset:-14% 6%; z-index:-1;
+    background:radial-gradient(closest-side, rgba(28,0,12,.95) 0%, rgba(28,0,12,.88) 45%, rgba(28,0,12,.45) 75%, rgba(28,0,12,0) 100%);
   }
   .headline.show{visibility:visible; opacity:1}
   .headline img{position:absolute; inset:0; width:100%; height:100%; display:block}
@@ -366,11 +367,11 @@ const CONFIG = {
 
   // ลูกแก้วทั้งหมด · selectable: false = แสดงเฉยๆ กดไม่ได้ (หายไปพร้อมลูกอื่นตอนมีคนเลือก)
   options: [
-    { id: "heart",    label: "โรคหัวใจ",   image: "img/orb-heart.webp",    x: 216, y: 1012, size: 411 },
-    { id: "lungs",    label: "โรคปอด",     image: "img/orb-lungs.webp",    x: 814, y: 1012, size: 411 },
-    { id: "shield",   label: "โล่ป้องกัน", image: "img/orb-shield.webp",   x: 521, y: 1367, size: 398, selectable: false },
-    { id: "kidney",   label: "โรคไต",      image: "img/orb-kidney.webp",   x: 72,  y: 1573, size: 411 },
-    { id: "diabetes", label: "โรคเบาหวาน", image: "img/orb-diabetes.webp", x: 957, y: 1573, size: 411 },
+    { id: "heart",    label: "โรคหัวใจ",   image: "img/icon-heart.webp",    x: 216, y: 1012, size: 411 },
+    { id: "lungs",    label: "โรคปอด",     image: "img/icon-lungs.webp",    x: 814, y: 1012, size: 411 },
+    { id: "shield",   label: "50+",        image: "img/icon-50plus.webp",   x: 521, y: 1367, size: 398, selectable: false },
+    { id: "kidney",   label: "โรคไต",      image: "img/icon-kidney.webp",   x: 72,  y: 1573, size: 411 },
+    { id: "diabetes", label: "โรคเบาหวาน", image: "img/icon-diabetes.webp", x: 957, y: 1573, size: 411 },
   ],
   picked: { x: 278, y: 1069, size: 884 },   // ตำแหน่งและขนาดของภาพใหญ่หลังเลือก (อาร์ตบอร์ด 2)
 
@@ -393,7 +394,7 @@ const CONFIG = {
   },
   // เกจเต็มแล้ว ภาพแตกออก กลายเป็นภาพนี้ พร้อมตัวหนังสือทับกลาง (หน่วย pt · dy = เลื่อนตัวหนังสือขึ้น(-)/ลง(+))
   final: {
-    image: "img/orb-shield.webp",
+    image: "img/icon-50plus.webp",
     headline: { image: "img/protect-50.webp", w: 1240, h: 430, dy: 0 },
   },
 
@@ -1308,6 +1309,10 @@ const CONFIG = {
       const t = rand(0.45, 0.8), r = G.inner[i] + (47 - G.inner[i]) * t, side = Math.random() < 0.5 ? -1 : 1;
       line([crackPt(G, a, r), crackPt(G, a + side * rand(0.12, 0.22), r + rand(5, 9))], 330 + i * 12, true);   // a hairline branch
     });
+    // only on the icon itself, not on the clear space around its shape
+    const shape = `${cssUrl(o.img.currentSrc || o.img.src)} center/100% 100% no-repeat`;
+    svg.style.webkitMask = shape;
+    svg.style.mask = shape;
     o.img.parentNode.appendChild(svg);
     return svg;
   }
