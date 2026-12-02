@@ -461,6 +461,9 @@ const CONFIG = {
   const versioned = (src) => online && pageStamp && !/^(data:|blob:)/.test(src)
     ? src + (src.includes("?") ? "&" : "?") + "v=" + pageStamp : src;
   const cssUrl = (src) => `url("${String(src).replace(/["\\]/g, "\\$&")}")`;
+  // Pictures that are also used as a CSS mask (glints, crack outlines) are fetched in CORS mode by the mask.
+  // Fetching the <img> the same way lets both share one download. Only online: file:// can't do CORS.
+  const shareWithMask = (im) => { if (online) im.crossOrigin = "anonymous"; return im; };
 
   const stage = $("stage"), scene = $("scene"), bgImg = $("bg"), orbsBox = $("orbs");
   const fx = $("fx"), flash = $("flash"), shine = $("shine"), rays = $("rays"), errorBox = $("error");
@@ -497,7 +500,7 @@ const CONFIG = {
     fl.style.setProperty("--d", rand(-4, 0).toFixed(2) + "s");
     fl.style.setProperty("--dur", rand(3.4, 4.6).toFixed(2) + "s");
     const img = document.createElement("img");
-    img.src = versioned(o.image); img.alt = ""; img.draggable = false;
+    shareWithMask(img).src = versioned(o.image); img.alt = ""; img.draggable = false;
     fl.appendChild(img); btn.appendChild(fl); slot.appendChild(btn);
     if (canPick) {
       const hint = document.createElement("span");
@@ -532,7 +535,7 @@ const CONFIG = {
     fl.className = "float";
     fl.style.setProperty("--dur", "4.2s");
     const img = document.createElement("img");
-    img.src = versioned(F.image); img.alt = ""; img.draggable = false;
+    shareWithMask(img).src = versioned(F.image); img.alt = ""; img.draggable = false;
     fl.appendChild(img); btn.appendChild(fl); slot.appendChild(btn);
     orbsBox.appendChild(slot);
     place(slot, P.x, P.y, P.size, P.size);
@@ -542,7 +545,7 @@ const CONFIG = {
   place($("gauge"), P.x + P.size / 2 - GS / 2, P.y + P.size / 2 - GS / 2, GS, GS);
   const headline = $("headline");
   place(headline, P.x + P.size / 2 - HL.w / 2, P.y + P.size / 2 - HL.h / 2 + (HL.dy || 0), HL.w, HL.h);
-  headline.querySelector("img").src = versioned(HL.image);
+  shareWithMask(headline.querySelector("img")).src = versioned(HL.image);
   headline.querySelector(".headshine").style.setProperty("--mask", cssUrl(versioned(HL.image)));
   const caption = $("caption");
   caption.textContent = (CONFIG.charge && CONFIG.charge.text) || "";
@@ -557,7 +560,7 @@ const CONFIG = {
   // "Select your protection!" takes the logo's place at the bottom while choosing
   const PR = CONFIG.prompt, promptEl = $("prompt");
   place(promptEl, PR.cx - PR.w / 2, PR.cy - PR.h / 2, PR.w, PR.h);
-  promptEl.querySelector("img").src = versioned(PR.image);
+  shareWithMask(promptEl.querySelector("img")).src = versioned(PR.image);
   promptEl.querySelector(".promptshine").style.setProperty("--mask", cssUrl(versioned(PR.image)));
   scene.classList.add("choosing");   // start in the choosing layout, so nothing slides around on load
 
@@ -1372,7 +1375,7 @@ const CONFIG = {
       wrap.className = "shard";
       Object.assign(wrap.style, { width: w + "px", height: w + "px" });
       const el = document.createElement("img");
-      el.src = src; el.alt = "";
+      shareWithMask(el).src = src; el.alt = "";
       el.style.clipPath = `polygon(${poly})`;
       el.style.webkitClipPath = el.style.clipPath;
       wrap.appendChild(el);
