@@ -118,7 +118,7 @@
   }
   .slot.vanish .orb{pointer-events:none}
   .slot.chosen{z-index:2}
-  .slot.gone{visibility:hidden}                          /* the picked orb, once it has shattered */
+  .slot.gone{visibility:hidden}                          /* the picked icon, once it has melted into light */
   .slot.deco .orb{pointer-events:none; cursor:default}   /* shown, but not an option */
   .orb{
     position:absolute; inset:0; border:0; padding:0; margin:0;
@@ -172,22 +172,20 @@
   .gauge.on{opacity:1; transform:scale(1)}
   .gauge.full{opacity:0; transform:scale(1.3); transition:opacity .5s ease .12s, transform .6s cubic-bezier(.2,.8,.3,1)}
 
-  /* ---------- the burst ---------- */
-  .cracks{
-    position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none;
-    filter:drop-shadow(0 0 calc(var(--u, 4px) * .5) rgba(255,255,255,.95)) drop-shadow(0 0 calc(var(--u, 4px) * 1.8) rgba(255,70,130,.95));
+  /* ---------- the light-up: the icon gathers light, melts into a soft bloom, the shield forms ---------- */
+  .mote{   /* a speck of light */
+    position:absolute; left:0; top:0; pointer-events:none; border-radius:50%;
+    background:radial-gradient(circle, #fff 0%, rgba(255,218,230,.95) 26%, rgba(255,95,145,.45) 56%, rgba(255,60,120,0) 72%);
   }
-  .cracks path{
-    fill:none; stroke:#fff; stroke-width:.95; stroke-linecap:round; stroke-linejoin:round;
-    stroke-dasharray:1; stroke-dashoffset:1; animation:crack .22s ease-out var(--cd, 0s) forwards;
+  .beam.soft{   /* a wide, hazy ray */
+    filter:blur(calc(var(--u, 4px) * 2.2));
+    background:linear-gradient(90deg, rgba(255,242,247,.85) 0%, rgba(255,160,192,.45) 40%, rgba(255,80,130,0) 100%);
   }
-  .cracks path.thin{stroke-width:.55}
-  @keyframes crack{to{stroke-dashoffset:0}}
+  .scene.gather .rays{opacity:.95; transform:scale(1.12); transition:opacity .6s ease-in, transform .7s ease-in}
   .beam{
     position:absolute; left:0; top:0; transform-origin:0 50%; pointer-events:none; border-radius:50%;
     background:linear-gradient(90deg, #fff 0%, rgba(255,210,225,.92) 16%, rgba(255,85,140,.55) 52%, rgba(255,60,120,0) 100%);
   }
-  .beam.wide{filter:blur(calc(var(--u, 4px) * 1.4)); background:linear-gradient(90deg, rgba(255,235,242,.9) 0%, rgba(255,95,145,.45) 50%, rgba(255,60,120,0) 100%)}
   .scene.blast .rays{opacity:1; transform:scale(1.25); transition:opacity .15s ease, transform .5s cubic-bezier(.2,.8,.3,1)}
 
   /* "tap tap tap" prompt */
@@ -227,7 +225,7 @@
     animation:shine 3.6s ease-in-out .8s infinite;
   }
 
-  /* ---------- after the burst: the shield and the headline ---------- */
+  /* ---------- after the light-up: the shield and the headline ---------- */
   .slot.final{z-index:3; visibility:hidden}
   .slot.final.show{visibility:visible}
   .headline{
@@ -249,11 +247,6 @@
     background-size:300% 100%; background-position:100% 0;
   }
   .headline.glint .headshine{animation:shine 4.5s ease-in-out .2s infinite}
-  .shard{
-    position:absolute; left:0; top:0; pointer-events:none; will-change:transform, opacity;
-    filter:drop-shadow(0 0 calc(var(--u, 4px) * .5) rgba(255,215,228,.95)) drop-shadow(0 0 calc(var(--u, 4px) * 1.6) rgba(255,60,120,.75));
-  }
-  .shard img{display:block; width:100%; height:100%}
 
   /* ---------- effects ---------- */
   .embers{position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:5}
@@ -264,8 +257,9 @@
     mix-blend-mode:screen;
   }
   .flash.on{animation:flash .8s ease-out}
-  .flash.pop{animation:flash .45s ease-out}
+  .flash.bloom{animation:bloom 1.9s cubic-bezier(.2,.7,.3,1)}   /* softer and longer: light that lingers */
   @keyframes flash{0%{opacity:0} 12%{opacity:1} 100%{opacity:0}}
+  @keyframes bloom{0%{opacity:0} 14%{opacity:1} 42%{opacity:.88} 100%{opacity:0}}
   .fx{position:absolute; inset:0; pointer-events:none; z-index:8; overflow:visible}
   .spark{
     position:absolute; left:0; top:0; width:8px; height:8px; margin:-4px 0 0 -4px;
@@ -357,7 +351,7 @@
    วิธีเล่น (ล้อกับวิดีโอโหวตบนเวที):
      1. แตะไอคอน 1 อัน (กดได้ทั้ง 5 อัน) = อันอื่นหายไป อันที่เลือกลอยมาตรงกลางเป็นภาพใหญ่ (ตำแหน่งตามอาร์ตบอร์ด 2) แล้วสั่นว่า "เลือกอันนี้"
      2. มีเกจพลังรอบภาพ แตะรัวๆ (ตรงไหนของจอก็ได้) เพื่อเติมพลัง
-     3. เกจเต็ม = ภาพแตกกระจาย กลายเป็นโล่ แล้วตัวหนังสือ PROTECT 50+ ขึ้นมาทับกลางโล่
+     3. เกจเต็ม = ภาพรวมแสง แล้วละลายเป็นแสงฟุ้งออกมา โล่ 50+ ก่อตัวขึ้นจากแสง แล้วตัวหนังสือ PROTECT 50+ ขึ้นมาทับกลางโล่
      - เลือกได้ครั้งเดียว · โหลดหน้าใหม่ = เล่นใหม่ได้
      - คีย์บอร์ด (ไว้ทดสอบ): 1-5 = เลือก (หัวใจ · ปอด · 50+ · ไต · เบาหวาน) · Space = แตะเติมพลัง · R = กลับไปหน้าเลือก · M = เสียง · F = เต็มจอ
    ===================================================================== */
@@ -417,7 +411,7 @@ const CONFIG = {
   sound: true,          // เปิดเสียงเป็นค่าเริ่มต้น
   volume: 0.9,          // ความดัง 0-1
   // ใช้ไฟล์เสียงของตัวเองได้ เช่น "sound/pop.mp3" (เว้นว่าง = ใช้เสียงที่สร้างในโปรแกรม)
-  soundFiles: { press: "", pop: "", whoosh: "", arrive: "", shake: "", tap: "", charge: "", crack: "", shatter: "", reveal: "", reset: "" },
+  soundFiles: { press: "", pop: "", whoosh: "", arrive: "", shake: "", tap: "", swell: "", bloom: "", reveal: "", reset: "" },
 
   vibrate: true,        // สั่นเครื่องบนมือถือ
   embers: true,         // ประกายไฟลอยขึ้นทั้งจอ
@@ -461,7 +455,7 @@ const CONFIG = {
   const versioned = (src) => online && pageStamp && !/^(data:|blob:)/.test(src)
     ? src + (src.includes("?") ? "&" : "?") + "v=" + pageStamp : src;
   const cssUrl = (src) => `url("${String(src).replace(/["\\]/g, "\\$&")}")`;
-  // Pictures that are also used as a CSS mask (glints, crack outlines) are fetched in CORS mode by the mask.
+  // Pictures that are also used as a CSS mask (the glints) are fetched in CORS mode by the mask.
   // Fetching the <img> the same way lets both share one download. Only online: file:// can't do CORS.
   const shareWithMask = (im) => { if (online) im.crossOrigin = "anonymous"; return im; };
 
@@ -1001,23 +995,20 @@ const CONFIG = {
         tone({ f, f2: f * 1.5, type: "triangle", dur: 0.07, gain: 0.22 });
         tone({ f: f * 2, type: "sine", dur: 0.05, gain: 0.07, at: 0.01 });
       },
-      charge() {   // the gauge is full: power surges
-        if (!can("charge")) return;
-        noise({ dur: 0.5, from: 300, to: 4200, gain: 0.18 });
-        tone({ f: 220, f2: 1320, type: "sawtooth", dur: 0.48, gain: 0.06, attack: 0.05 });
-        tone({ f: 330, f2: 1760, type: "sine", dur: 0.48, gain: 0.14, attack: 0.05 });
+      swell() {    // the gauge is full: light gathers, rising and shimmering
+        if (!can("swell")) return;
+        noise({ dur: 0.7, from: 400, to: 5200, gain: 0.12 });
+        tone({ f: 262, f2: 1046, type: "sine", dur: 0.68, gain: 0.14, attack: 0.08 });
+        [784, 988, 1175, 1568, 1976].forEach((f, i) => tone({ f, type: "sine", dur: 0.3, gain: 0.06, at: 0.1 + i * 0.1 }));
       },
-      crack() {    // a crack shoots across the orb
-        if (!can("crack")) return;
-        noise({ dur: 0.07, from: 6000, to: 2600, gain: 0.26 });
-        tone({ f: rand(1800, 3200), f2: rand(800, 1400), type: "square", dur: 0.04, gain: 0.05 });
-      },
-      shatter() {  // the orb bursts like glass
-        if (!can("shatter")) return;
-        tone({ f: 110, f2: 36, type: "sine", dur: 0.7, gain: 0.8 });
-        noise({ dur: 0.35, from: 7000, to: 2500, gain: 0.32 });
-        for (let i = 0; i < 9; i++)
-          tone({ f: rand(2400, 5200), type: "sine", dur: rand(0.08, 0.2), gain: rand(0.05, 0.11), at: 0.03 + i * rand(0.025, 0.05) });
+      bloom() {    // the light spills out: a soft, wide chord with a sparkling tail (no bang, no glass)
+        if (!can("bloom")) return;
+        tone({ f: 98, f2: 65, type: "sine", dur: 1.2, gain: 0.35, attack: 0.03 });
+        noise({ dur: 1.2, from: 5000, to: 900, gain: 0.12 });
+        [261.63, 329.63, 392, 523.25, 659.25, 783.99].forEach((f, i) =>
+          tone({ f, type: "triangle", dur: 2.0, gain: 0.1, at: i * 0.03, attack: 0.06 }));
+        for (let i = 0; i < 8; i++)
+          tone({ f: rand(1800, 3600), type: "sine", dur: rand(0.4, 0.8), gain: rand(0.025, 0.05), at: 0.15 + i * rand(0.06, 0.12), attack: 0.02 });
       },
       reveal() {   // the headline lands
         if (!can("reveal")) return;
@@ -1100,25 +1091,46 @@ const CONFIG = {
     flash.style.setProperty("--fx", c.x + "px");
     flash.style.setProperty("--fy", c.y + "px");
     flash.style.setProperty("--fr", box.width * reach + "px");
-    flash.classList.remove("on", "pop"); void flash.offsetWidth; flash.classList.add(kind);
+    flash.classList.remove("on", "bloom"); void flash.offsetWidth; flash.classList.add(kind);
   }
-  // shafts of light shooting out from c
-  function beams(c, count = 18, reach = 1) {
+  // wide, hazy rays that spread out slowly and drift a little as they fade
+  function softRays(c, count = 16) {
     if (reduceMotion) return;
     const u = unit() * 4;   // ≈ 1% of the picture's width
     for (let i = 0; i < count; i++) {
-      const wide = i % 3 === 0, el = document.createElement("span");
-      el.className = "beam" + (wide ? " wide" : "");
-      const len = box.width * rand(0.8, 1.5) * reach, h = (wide ? rand(6, 9.5) : rand(1.3, 2.8)) * u * Math.min(1, reach + 0.3);
-      const ang = (i / count) * 360 + rand(-9, 9);
+      const core = i % 3 === 0, el = document.createElement("span");
+      el.className = core ? "beam" : "beam soft";
+      const len = box.width * rand(0.9, 1.7), h = (core ? rand(0.9, 1.8) : rand(7, 14)) * u;
+      const ang = (i / count) * 360 + rand(-8, 8), drift = rand(6, 14) * (i % 2 ? 1 : -1);
       Object.assign(el.style, { width: len + "px", height: h + "px" });
-      const tf = (sx, out) => `translate(${c.x}px, ${c.y - h / 2}px) rotate(${ang}deg) translateX(${out}px) scaleX(${sx})`;
+      const tf = (sx, out, turn) => `translate(${c.x}px, ${c.y - h / 2}px) rotate(${ang + turn}deg) translateX(${out}px) scaleX(${sx})`;
       fx.appendChild(el);
       el.animate([
-        { transform: tf(0.04, 0), opacity: 0 },
-        { transform: tf(0.75, 0), opacity: 1, offset: 0.16 },
-        { transform: tf(1, len * 0.3), opacity: 0 },
-      ], { duration: rand(700, 1050), delay: rand(0, 80), easing: "cubic-bezier(.2,.7,.3,1)", fill: "both" }).onfinish = () => el.remove();
+        { transform: tf(0.05, 0, 0), opacity: 0 },
+        { transform: tf(0.8, 0, drift * 0.3), opacity: core ? 0.9 : 0.8, offset: 0.25 },
+        { transform: tf(1, len * 0.2, drift), opacity: 0 },
+      ], { duration: rand(1300, 1900), delay: rand(0, 120), easing: "cubic-bezier(.2,.6,.3,1)", fill: "both" }).onfinish = () => el.remove();
+    }
+  }
+  // specks of light: "in" = drawn into c (power gathering), "out" = drifting away from c (light spilling out)
+  function motes(c, count, dir) {
+    if (reduceMotion) return;
+    const u = unit() * 4, inward = dir === "in";
+    for (let i = 0; i < count; i++) {
+      const el = document.createElement("span");
+      el.className = "mote";
+      const s = rand(1.2, 3.6) * u, a = rand(0, Math.PI * 2), dx = Math.cos(a), dy = Math.sin(a);
+      const far = box.width * (inward ? rand(0.45, 0.85) : rand(0.35, 0.95)), near = box.width * rand(0.02, 0.1);
+      Object.assign(el.style, { width: s + "px", height: s + "px", marginLeft: -s / 2 + "px", marginTop: -s / 2 + "px" });
+      const at = (d, lift, sc) => `translate(${c.x + dx * d}px, ${c.y + dy * d - lift}px) scale(${sc})`;
+      const frames = inward
+        ? [{ transform: at(far, 0, 0.6), opacity: 0 }, { transform: at(far * 0.7, 0, 1), opacity: 1, offset: 0.3 }, { transform: at(near, 0, 0.4), opacity: 0 }]
+        : [{ transform: at(near, 0, 0.5), opacity: 0 }, { transform: at(far * 0.35, far * 0.05, 1.1), opacity: 1, offset: 0.2 }, { transform: at(far, far * 0.18, 0.7), opacity: 0 }];
+      fx.appendChild(el);
+      el.animate(frames, {
+        duration: inward ? rand(450, 650) : rand(1400, 2400), delay: rand(0, inward ? 260 : 200),
+        easing: inward ? "cubic-bezier(.5,0,.9,.6)" : "cubic-bezier(.15,.6,.3,1)", fill: "both",
+      }).onfinish = () => el.remove();
     }
   }
   function bounce(el, s = 1) {
@@ -1156,10 +1168,10 @@ const CONFIG = {
   }
 
   /* ---------------- the vote ---------------- */
-  // choose → picking → charge → burst → reveal → final   (→ resetting → choose: only via R / autoReset)
+  // choose → picking → charge → radiate → reveal → final   (→ resetting → choose: only via R / autoReset)
   let phase = "choose", picked = null, level = 0, lastTap = 0;
   let shakeTimer = 0, resetTimer = 0, lastShake = 0;
-  // timers of the burst/reveal sequence, so a reset can cancel them all
+  // timers of the light-up/reveal sequence, so a reset can cancel them all
   let pending = [];
   const later = (fn, ms) => { const id = setTimeout(() => { pending = pending.filter(x => x !== id); fn(); }, ms); pending.push(id); };
   const cancelPending = () => { pending.forEach(clearTimeout); pending = []; };
@@ -1271,149 +1283,68 @@ const CONFIG = {
     Haptic.buzz(10);
     Embers.kick(0.2 + level * 0.5);
     Galaxy.charge(level);
-    if (level >= 1) burst();
+    if (level >= 1) radiate();
   }
 
-  /* ----- full: the orb cracks, bursts apart in a blast of light, and the shield appears ----- */
-  // The crack pattern: spokes from a point near the middle, bending at an inner ring. The shards are cut
-  // along exactly these lines, so the orb visibly breaks where it cracked.
-  function crackPattern() {
-    const N = 11;
-    const cuts = Array.from({ length: N }, (_, i) => (i + rand(-0.3, 0.3)) / N * Math.PI * 2);
-    return {
-      N, cuts, cx: 50 + rand(-4, 4), cy: 50 + rand(-4, 4),
-      inner: cuts.map(() => rand(20, 30)),     // where each spoke bends
-      mid: cuts.map(() => rand(0.9, 1.1)),     // wobble of the inner ring between two spokes
-    };
-  }
-  const crackPt = (G, a, d) => [G.cx + Math.cos(a) * d, G.cy + Math.sin(a) * d];
-  const crackMid = (G, i) => {
-    const j = (i + 1) % G.N, a2 = j ? G.cuts[j] : G.cuts[0] + Math.PI * 2;
-    return crackPt(G, (G.cuts[i] + a2) / 2, (G.inner[i] + G.inner[j]) / 2 * G.mid[i]);
-  };
-
-  // glowing cracks drawn across the orb (inside its float, so they bob and tremble with it)
-  function drawCracks(o, G) {
-    const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
-    svg.setAttribute("viewBox", "0 0 100 100");
-    svg.setAttribute("class", "cracks");
-    const line = (pts, delay, thin) => {
-      const p = document.createElementNS(NS, "path");
-      p.setAttribute("d", "M" + pts.map(q => q[0].toFixed(2) + " " + q[1].toFixed(2)).join(" L"));
-      p.setAttribute("pathLength", "1");
-      if (thin) p.setAttribute("class", "thin");
-      p.style.setProperty("--cd", delay + "ms");
-      svg.appendChild(p);
-    };
-    G.cuts.forEach((a, i) => {
-      const j = (i + 1) % G.N, bend = crackPt(G, a, G.inner[i]);
-      line([[G.cx, G.cy], bend, crackPt(G, a, 47)], 40 + i * 28);                      // spoke
-      line([bend, crackMid(G, i), crackPt(G, G.cuts[j], G.inner[j])], 230 + i * 18);    // inner ring
-      const t = rand(0.45, 0.8), r = G.inner[i] + (47 - G.inner[i]) * t, side = Math.random() < 0.5 ? -1 : 1;
-      line([crackPt(G, a, r), crackPt(G, a + side * rand(0.12, 0.22), r + rand(5, 9))], 330 + i * 12, true);   // a hairline branch
-    });
-    // only on the icon itself, not on the clear space around its shape
-    const shape = `${cssUrl(o.img.currentSrc || o.img.src)} center/100% 100% no-repeat`;
-    svg.style.webkitMask = shape;
-    svg.style.mask = shape;
-    o.img.parentNode.appendChild(svg);
-    return svg;
-  }
-
-  function burst() {
-    phase = "burst";
+  /* ----- full: the icon gathers light, melts into a soft bloom, and the 50+ shield forms out of it ----- */
+  function radiate() {
+    phase = "radiate";
     clearInterval(shakeTimer);
     caption.classList.remove("on");
     Gauge.full();
-    Sound.charge();
-    Haptic.buzz([15, 30, 15, 30, 15, 30, 15]);
-    const o = picked, G = crackPattern(), wind = reduceMotion ? 150 : 640;
-    const cracks = reduceMotion ? null : drawCracks(o, G);
-    if (!reduceMotion) {
-      const f = (x, y, r) => ({ transform: `translate(${x}%, ${y}%) rotate(${r}deg)` });
-      o.btn.animate([f(0, 0, 0), f(-2, 1.5, -3), f(2, -1.2, 3), f(-2.4, -1, -2), f(2.2, 1.4, 3), f(-1.6, 1, -2), f(0, 0, 0)],
-        { duration: 150, iterations: 4 });
-      [140, 250, 330, 420, 500, 560].forEach(ms => later(() => Sound.crack(), ms));   // it crackles as it splits
-    }
-    o.img.animate([{ filter: o.img.style.filter || "none" }, { filter: "brightness(2) saturate(1.3)" }], { duration: wind, fill: "forwards" });
+    Sound.swell();
+    Haptic.buzz([10, 40, 15, 35, 20, 30, 30]);
+    const o = picked, gather = reduceMotion ? 150 : 650;
+    scene.classList.remove("tremble");
+    scene.classList.add("gather");                         // the rays behind brighten as power gathers
+    motes(pickedCenter(), 26, "in");                       // specks of light drawn into the icon
+    const glowUp = o.img.style.filter || "none";
+    if (!reduceMotion) o.btn.animate([{ transform: "scale(1)" }, { transform: "scale(1.08)" }], { duration: gather, easing: "ease-in", fill: "forwards" });
+    o.img.animate([{ filter: glowUp }, { filter: "brightness(2.3) saturate(1.2)" }], { duration: gather, easing: "ease-in", fill: "forwards" });
     later(() => {
       const c = pickedCenter();
-      shatter(o, G);
-      o.slot.classList.add("gone");
-      if (cracks) cracks.remove();
-      o.img.getAnimations().forEach(a => a.cancel());
-      o.img.style.filter = "";
-      scene.classList.remove("tremble");
+      // the icon melts into light ...
+      o.btn.animate([{ transform: "scale(1.08)", opacity: 1 }, { transform: "scale(1.3)", opacity: 0 }], { duration: 380, easing: "ease-out", fill: "forwards" });
+      o.img.animate([{ filter: "brightness(2.3) saturate(1.2)" }, { filter: "brightness(5) saturate(.6)" }], { duration: 380, easing: "ease-out", fill: "forwards" });
+      later(() => o.slot.classList.add("gone"), 380);
+      // ... and the light spills out, soft and slow
+      doFlash(c, 0.95, "bloom");
+      softRays(c);
+      motes(c, 40, "out");
+      sparkle(c.x, c.y, 24, 3);
+      ring(c.x, c.y, c.size / 10);
+      scene.classList.remove("gather");
+      scene.classList.add("blast");                        // the rays behind flare up for a moment
+      later(() => scene.classList.remove("blast"), 900);
       Gauge.hide();
-      beams(c, 18, 1);
-      doFlash(c, 0.45, "pop");                    // short and tight, so the shards stay visible
-      scene.classList.add("blast");               // the rays behind flare up for a moment
-      later(() => scene.classList.remove("blast"), 650);
-      ring(c.x, c.y, c.size / 12);
-      later(() => ring(c.x, c.y, c.size / 7), 120);
-      later(() => ring(c.x, c.y, c.size / 4.5), 260);
-      sparkle(c.x, c.y, 44, 4.6);
       Embers.kick(1);
       Galaxy.burst();
       Galaxy.mode(true);
-      Sound.shatter();
-      Haptic.buzz([90, 40, 180]);
-      later(revealShield, reduceMotion ? 200 : 720);   // let the shards fly clear first
-    }, wind);
+      Sound.bloom();
+      Haptic.buzz([30, 30, 60, 30, 140]);
+      later(revealShield, reduceMotion ? 200 : 420);       // the shield takes shape while the light is still bright
+    }, gather);
   }
 
-  // glass shards: copies of the orb, each clipped to one piece of the crack pattern, glowing at the edges,
-  // tumbling outward and dropping
-  function shatter(o, G) {
-    if (reduceMotion) return;
-    const s = stage.getBoundingClientRect(), r = o.img.getBoundingClientRect();
-    const x = r.left - s.left, y = r.top - s.top, w = r.width;
-    const src = o.img.currentSrc || o.img.src;
-    const pt = (a, d) => crackPt(G, a, d).map(v => v.toFixed(2) + "%").join(" ");
-    const fly = (poly, mid, near) => {
-      const wrap = document.createElement("div");   // the glow sits on a wrapper, so it outlines the clipped piece
-      wrap.className = "shard";
-      Object.assign(wrap.style, { width: w + "px", height: w + "px" });
-      const el = document.createElement("img");
-      shareWithMask(el).src = src; el.alt = "";
-      el.style.clipPath = `polygon(${poly})`;
-      el.style.webkitClipPath = el.style.clipPath;
-      wrap.appendChild(el);
-      fx.appendChild(wrap);
-      const d = w * (near ? rand(0.35, 0.7) : rand(0.85, 1.5)), rot = rand(-160, 160);
-      const rx = rand(-75, 75), ry = rand(-75, 75);
-      const dx = Math.cos(mid) * d, dy = Math.sin(mid) * d, fall = w * rand(0.25, 0.5);
-      const at = (k, sc) => `translate(${x + dx * k}px, ${y + dy * k + fall * k * k}px) rotate(${rot * k}deg) rotateX(${rx * k}deg) rotateY(${ry * k}deg) scale(${sc})`;
-      wrap.animate([
-        { transform: at(0, 1), opacity: 1 },
-        { transform: at(0.1, 1.05), opacity: 1, offset: 0.06 },   // the kick
-        { transform: at(0.65, 0.95), opacity: 1, offset: 0.55 },
-        { transform: at(1, 0.8), opacity: 0 },
-      ], { duration: rand(1100, 1500), easing: "cubic-bezier(.1,.7,.3,1)", fill: "forwards" }).onfinish = () => wrap.remove();
-    };
-    for (let i = 0; i < G.N; i++) {
-      const j = (i + 1) % G.N, a1 = G.cuts[i], a2 = j ? G.cuts[j] : G.cuts[0] + Math.PI * 2, am = (a1 + a2) / 2;
-      const midIn = crackMid(G, i).map(v => v.toFixed(2) + "%").join(" ");
-      fly(`${G.cx}% ${G.cy}%, ${pt(a1, G.inner[i])}, ${midIn}, ${pt(a2, G.inner[j])}`, am, true);
-      fly(`${pt(a1, G.inner[i])}, ${pt(a1, 74)}, ${pt(am, 76)}, ${pt(a2, 74)}, ${pt(a2, G.inner[j])}, ${midIn}`, am, false);
-    }
-  }
-
+  // the shield takes shape out of the light: white-hot at first, then cooling to its real colours
   function revealShield() {
     phase = "reveal";
     fin.slot.classList.add("show");
     const c = pickedCenter();
     fin.btn.animate([
-      { transform: "scale(.15)", opacity: 0 },
-      { transform: "scale(1.14)", opacity: 1, offset: 0.6 },
-      { transform: "scale(.97)", opacity: 1, offset: 0.8 },
+      { transform: "scale(.78)", opacity: 0 },
+      { transform: "scale(1.06)", opacity: 1, offset: 0.55 },
       { transform: "scale(1)", opacity: 1 },
-    ], { duration: reduceMotion ? 300 : 700, easing: "cubic-bezier(.2,.8,.3,1)" });
-    fin.img.animate([{ filter: "brightness(2.2)" }, { filter: "brightness(1)" }], { duration: 900, easing: "ease-out" });
-    sparkle(c.x, c.y, 18, 2.4);
-    beams(c, 10, 0.55);
+    ], { duration: reduceMotion ? 300 : 1000, easing: "cubic-bezier(.2,.8,.3,1)" });
+    fin.img.animate([
+      { filter: "brightness(4) saturate(.4)" },
+      { filter: "brightness(1.8) saturate(.9)", offset: 0.45 },
+      { filter: "brightness(1) saturate(1)" },
+    ], { duration: reduceMotion ? 300 : 1300, easing: "ease-out" });
+    sparkle(c.x, c.y, 14, 2.2);
+    motes(c, 16, "out");
     Sound.arrive();
-    later(revealHeadline, 650);
+    later(revealHeadline, reduceMotion ? 300 : 900);
   }
 
   function revealHeadline() {
@@ -1442,10 +1373,10 @@ const CONFIG = {
     level = 0;
     Gauge.reset();
     caption.classList.remove("on");
-    scene.classList.remove("picked", "tremble", "await-tap", "blast");
-    o.slot.querySelectorAll(".cracks").forEach(n => n.remove());
+    scene.classList.remove("picked", "tremble", "await-tap", "blast", "gather");
     headline.classList.remove("show", "glint");
     fin.slot.classList.remove("show");
+    o.btn.getAnimations().forEach(a => a.cancel());   // undo the glow-up and the melt
     o.img.getAnimations().forEach(a => a.cancel());
     o.img.style.filter = "";
     o.slot.classList.remove("gone");
